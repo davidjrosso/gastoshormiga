@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import Database from 'better-sqlite3';
+import { makeHousehold, makeSession, sqlite } from './harness.js';
+import { captureRoutes } from '../src/routes/capture.js';
+import { runMigrations } from '../src/db/migrate.js';
+import { expenseOverview } from '../src/expenses.js';
+
+function setup() {
+  const f=makeHousehold();
+  const headers={cookie:'hormiga_session='+makeSession(f.userId),'Content-Type':'application/json'};
+  const operation=randomUUID();
+  const draft={concept:'Café',amountMinor:12345,currency:'ARS',accountId:f.accountId,
+    date:'2026-02-03',paidByUserId:f.userId,categoryId:null,recipient:'',merchant:'Local'};
+  const send=(drafts:object[],operationId=operation)=>captureRoutes.request('/confirm',
+    {method:'POST',headers,body:JSON.stringify({operationId,drafts})});
+  const report=()=>expenseOverview(f.householdId,'2026-02','ARS','booked');
+  return {send,draft,report};
+}
+test('A03 reintento concurrente devuelve los mismos IDs y otra operación admite gastos iguales',async()=>{
+  const {send,draft,report}=setup();
+  const [a,b]=await Promise.all([send([draft,draft]),send([draft,draft])]);
+  assert.equal(a.status,200);
+  assert.deepEqual(await a.json(),await b.json());
+  assert.equal(report().count,2);
+  assert.equal(report().pending,2);
+  assert.equal((await send([draft])).status,409);
+  assert.equal((await send([draft],randomUUID())).status,200);
+  assert.equal(report().totalMinor,37035);
+});
+test('A02 lote inválido se revierte completo y admite corrección',async()=>{
+  const {send,draft,report}=setup();
+  const other=makeHousehold();
+  for(const change of [{currency:'USD'},{paidByUserId:other.userId},{categoryId:other.categoryId},
+    {accountId:other.accountId},{date:'2026-02-30'},{amountMinor:0.1},{householdId:other.householdId}]){
+    assert.equal((await send([draft,{...draft,...change}])).status,400);
+    assert.equal(report().count,0);
+  }
+  assert.equal((await send([draft])).status,200);
+});
+test('A16 restaurar instantánea sintética v9 y migrar de nuevo conserva originales',()=>{
+  const db=new Database(':memory:');
+  runMigrations(db);
+  db.exec("DROP TABLE capture_receipts; PRAGMA user_version=9; INSERT INTO households(id,name) VALUES('test','Casa')");
+  const snapshot=db.serialize();
+  const restored=new Database(snapshot);
+  try {
+    assert.equal(restored.pragma('user_version',{simple:true}),9);
+    const before=restored.prepare('SELECT * FROM households').all();
+    for(const copy of [db,restored]) {
+      assert.deepEqual(runMigrations(copy),{from:9,to:10});
+      assert.deepEqual(copy.prepare('SELECT * FROM households').all(),before);
+      assert.equal(copy.pragma('integrity_check',{simple:true}),'ok');
+      assert.deepEqual(copy.pragma('foreign_key_check'),[]);
+    }
+  } finally {db.close();restored.close();}
+});

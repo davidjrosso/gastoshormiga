@@ -14,7 +14,7 @@ export const transactionRoutes = new Hono<AppEnv>();
 transactionRoutes.use('*', requireAuth);
 
 /** Busca el comercio por nombre normalizado, o lo crea. */
-function resolveMerchant(householdId: string, name: string | undefined | null): string | null {
+export function resolveMerchant(householdId: string, name: string | undefined | null): string | null {
   if (!name || !name.trim()) return null;
   const normalized = normalizeMerchantName(name);
   if (!normalized) return null;

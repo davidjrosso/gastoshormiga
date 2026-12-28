@@ -285,6 +285,18 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY(household_id, purchase_key)
   );
   `,
+  // v10: keep operation receipts even if a movement is later removed.
+  `
+  CREATE TABLE capture_receipts (
+    household_id TEXT NOT NULL REFERENCES households(id),
+    user_id TEXT NOT NULL REFERENCES users(id),
+    operation_id TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (household_id,user_id,operation_id)
+  );
+  `,
 ];
 
 export function runMigrations(db: BetterSqlite3.Database): { from: number; to: number } {
