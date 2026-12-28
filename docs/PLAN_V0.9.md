@@ -1,5 +1,7 @@
 # Hormiga 0.9 · Análisis de gastos
 
+> La [ampliación Hormiga IA](HORMIGA_IA.md) tiene prioridad. El orden de implementación vigente está en [BACKLOG.md](BACKLOG.md). Este documento conserva el diagnóstico original.
+
 **Propuesta para revisión** · Base 0.8.0 (`d076126`, esquema SQLite v9) · Rama `docs/plan-v0.9`
 
 La pregunta de inicio será **¿dónde se concentra el gasto y qué cambió?** Cada cifra debe poder explicarse con movimientos del hogar. Recomiendo entregar primero un ranking nominal conciliable con 0.8.0 y habilitar las comparaciones reales después de verificar cobertura e índices.

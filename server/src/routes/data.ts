@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireAuth, type AppEnv } from '../auth.js';
 import { accountBalances } from '../analytics/savings.js';
-import { db } from '../db/index.js';
+import { db, sqlite } from '../db/index.js';
 import { accounts, categories, merchants, transactions } from '../db/schema.js';
 import { categoryUsedByExpenses } from '../expenses.js';
 import { normalizeMerchantName, parseAmountToMinor } from '../lib/money.js';
@@ -85,11 +85,23 @@ dataRoutes.get('/categories', (c) => {
   return c.json(rows);
 });
 
+function hasChildren(home: string, id: string) {
+  return !!sqlite.prepare('SELECT 1 FROM categories WHERE household_id=? AND parent_id=?').get(home,id);
+}
+
+function validParent(home: string, parent: unknown, kind: string, id?: string) {
+  if (parent == null) return true;
+  if (typeof parent !== 'string' || kind !== 'gasto' || parent === id || (id && hasChildren(home,id))) return false;
+  return !!sqlite.prepare(`SELECT 1 FROM categories WHERE household_id=? AND id=?
+    AND kind='gasto' AND parent_id IS NULL AND archived=0`).get(home,parent);
+}
+
 dataRoutes.post('/categories', async (c) => {
   const user = c.get('user');
   const parsed = z
     .object({
-      name: z.string().min(1),
+      name: z.string().trim().min(1).max(80),
+      parentId: z.string().nullable().optional(),
       kind: z.enum(['gasto', 'ingreso']).default('gasto'),
       isFixed: z.boolean().default(false),
       color: z.string().default('#64748b'),
@@ -98,6 +110,8 @@ dataRoutes.post('/categories', async (c) => {
     .safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return c.json({ error: parsed.error.issues[0].message }, 400);
 
+  if (!validParent(user.householdId,parsed.data.parentId,parsed.data.kind))
+    return c.json({error:'Elegí una categoría principal de gasto activa.'},400);
   const row = db
     .insert(categories)
     .values({ householdId: user.householdId, ...parsed.data })
@@ -110,6 +124,17 @@ dataRoutes.patch('/categories/:id', async (c) => {
   const user = c.get('user');
   const body = await c.req.json().catch(() => ({}));
   const updates: Record<string, unknown> = {};
+  const id = c.req.param('id');
+  const current = db.select().from(categories).where(and(eq(categories.id,id),eq(categories.householdId,user.householdId))).get();
+  if (!current) return c.json({error:'No encontrada'},404);
+  if (body.archived && hasChildren(user.householdId,id))
+    return c.json({error:'Mové primero las subcategorías a otro rubro.'},409);
+  if (body.parentId !== undefined || body.archived === false) {
+    const parent = body.parentId === undefined ? current.parentId : body.parentId;
+    if (!validParent(user.householdId,parent,current.kind,id))
+      return c.json({error:'Solo se admiten dos niveles de categorías de gasto activas.'},400);
+    updates.parentId = parent;
+  }
   for (const key of ['name', 'color', 'icon'] as const) {
     if (body[key] != null) updates[key] = body[key];
   }
@@ -150,6 +175,7 @@ dataRoutes.delete('/categories/:id', (c) => {
     .all();
   if (existing.length === 0) return c.json({ error: 'No encontrada' }, 404);
 
+  if (hasChildren(user.householdId,id)) return c.json({error:'Mové primero las subcategorías a otro rubro.'},409);
   const enUso = db
     .select({ id: transactions.id })
     .from(transactions)

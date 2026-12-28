@@ -30,6 +30,9 @@ export function legacyRecipient(name: string | null) {
 export function expenseDetails(id: string, categoryId: string | null, categoryName: string | null, merchant: string | null): ExpenseDetails {
   const stored = sqlite.prepare('SELECT data_json FROM expense_details WHERE transaction_id=?').get(id) as { data_json: string } | undefined;
   if (stored) return JSON.parse(stored.data_json);
+  return suggestedDetails(categoryId, categoryName, merchant);
+}
+function suggestedDetails(categoryId: string | null, categoryName: string | null, merchant: string | null): ExpenseDetails {
   const recipient = legacyRecipient(categoryName);
   return { concept: merchant ?? '', recipient, categoryId: recipient ? null : categoryId,
     quantity: null, unit: '', reviewed: false, parts: [] };
@@ -97,25 +100,35 @@ export function expenseOverview(household: string, period: string, currency: 'AR
   const { start, end } = periodRange(period);
   const rows = sqlite.prepare(`SELECT t.id,t.date,t.amount_minor AS amountMinor,t.category_id AS categoryId,
     c.name AS categoryName,m.name AS merchantName,t.paid_by_user_id AS paidByUserId,u.display_name AS paidByName,
-    l.line_id,l.statement_id AS statementId,s.document_json,${habitualExpenseSql} AS habitual
+    m.id AS merchantId,d.data_json,t.recurring_rule_id AS fixedId,
+    l.line_id,l.statement_id AS statementId,${habitualExpenseSql} AS habitual
     FROM transactions t LEFT JOIN categories c ON c.id=t.category_id AND c.household_id=t.household_id
     LEFT JOIN merchants m ON m.id=t.merchant_id AND m.household_id=t.household_id
     LEFT JOIN users u ON u.id=t.paid_by_user_id AND u.household_id=t.household_id
     LEFT JOIN card_movement_links l ON l.transaction_id=t.id
-    LEFT JOIN card_statements s ON s.id=l.statement_id AND s.household_id=t.household_id
-    WHERE t.household_id=? AND t.type='gasto' AND t.currency=? ORDER BY t.date DESC,t.id`).all(household, currency) as {
+    LEFT JOIN expense_details d ON d.transaction_id=t.id
+    WHERE t.household_id=? AND t.type='gasto' AND t.currency=?
+    AND ${basis==='booked'?'t.date BETWEEN ? AND ?':'(t.date BETWEEN ? AND ? OR l.transaction_id IS NOT NULL)'}
+    ORDER BY t.date DESC,t.id`).all(household, currency,start,end) as {
       id: string; date: string; amountMinor: number; categoryId: string | null; categoryName: string | null;
       merchantName: string | null; paidByUserId: string | null; paidByName: string | null;
-      line_id: string | null; statementId: string | null; document_json: string | null; habitual: number;
+      line_id: string | null; statementId: string | null; merchantId: string | null; fixedId: string | null; data_json: string | null; habitual: number;
     }[];
-  const categories = new Map((sqlite.prepare('SELECT id,name FROM categories WHERE household_id=?').all(household) as { id: string; name: string }[]).map(c => [c.id,c.name]));
-  const docs = new Map<string, StatementDocument>();
+  const categories = new Map((sqlite.prepare('SELECT id,name,parent_id FROM categories WHERE household_id=?').all(household) as { id: string; name: string; parent_id:string|null }[]).map(c => [c.id,c]));
+  const docs = new Map<string, Map<string,LedgerLine>>();
+  const document = sqlite.prepare('SELECT document_json FROM card_statements WHERE id=? AND household_id=?');
   let excludedInstallments = 0;
   const items = rows.flatMap(t => {
     let line: LedgerLine | undefined;
-    if (t.statementId && t.document_json) {
-      if (!docs.has(t.statementId)) docs.set(t.statementId, JSON.parse(t.document_json));
-      line = docs.get(t.statementId)!.lines.find(l => l.id === t.line_id);
+    if (t.statementId && t.line_id) {
+      if (!docs.has(t.statementId)) {
+        const row = document.get(t.statementId,household) as {document_json:string}|undefined;
+        if (!row) throw new ExpenseError('Resumen no disponible.');
+        const doc: StatementDocument = JSON.parse(row.document_json);
+        docs.set(t.statementId,new Map(doc.lines.map(l=>[l.id,l])));
+      }
+      line = docs.get(t.statementId)!.get(t.line_id);
+      if (!line) throw new ExpenseError('Partida no disponible.');
     }
     if (basis === 'consumed' && line?.installment) {
       if (t.date >= start && t.date <= end) excludedInstallments++;
@@ -123,16 +136,26 @@ export function expenseOverview(household: string, period: string, currency: 'AR
     }
     const date = basis === 'consumed' && line?.kind === 'consumo' ? line.date : t.date;
     if (date < start || date > end) return [];
-    const d = expenseDetails(t.id, t.categoryId, t.categoryName, t.merchantName);
+    const d: ExpenseDetails = t.data_json ? JSON.parse(t.data_json) : suggestedDetails(t.categoryId,t.categoryName,t.merchantName);
     const parts = d.parts.length ? d.parts : [{ ...d, amountMinor: t.amountMinor }];
-    return parts.map(p => ({ transactionId: t.id, date, bookedDate: t.date, purchaseDate: line?.date ?? t.date,
+    return parts.map(p => {
+      const category = categories.get(p.categoryId ?? '');
+      const parent = categories.get(category?.parent_id ?? '');
+      const root = parent ?? category;
+      return { rootId: root?.id ?? null, rootName: root?.name ?? 'Sin categoría',
+      childId: parent ? category!.id : null, merchantId:t.merchantId, merchantName:t.merchantName,
+      paidById:t.paidByUserId, fixedId:t.fixedId, movementMinor:t.amountMinor,
+      conceptKey:p.concept ? normalizeMerchantName(p.concept) || p.concept : null,
+      recipientKey:p.recipient ? normalizeMerchantName(p.recipient) || p.recipient : null,
+      transactionId: t.id, date, bookedDate: t.date, purchaseDate: line?.date ?? t.date,
       concept: p.concept || 'Sin identificar', recipient: p.recipient || 'Sin asignar', categoryId: p.categoryId,
-      categoryName: categories.get(p.categoryId ?? '') ?? 'Sin categoría', amountMinor: p.amountMinor,
+      categoryName: category?.name ?? 'Sin categoría', amountMinor: p.amountMinor,
       quantity: p.quantity, unit: p.unit, reviewed: d.reviewed,
       needsReview: !d.reviewed || !p.concept || !p.categoryId || !p.recipient,
       statementId: t.statementId, originalDescription: line?.description ?? t.merchantName,
       originalCategory: t.categoryName, installment: line?.installment ?? null,
-      paidBy: t.paidByName ?? 'Sin asignar', habitual: !!t.habitual }));
+      paidBy: t.paidByName ?? 'Sin asignar', habitual: !!t.habitual };
+    });
   });
   const group = (field: 'concept' | 'recipient' | 'categoryName' | 'paidBy', habitualOnly = false) => {
     const groups = new Map<string, { name: string; amountMinor: number; ids: Set<string> }>();

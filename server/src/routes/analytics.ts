@@ -9,10 +9,18 @@ import { installmentForecast } from '../analytics/installments.js';
 import { fetchRate, getLatestRates, upsertRate, type RateType } from '../fx/rates.js';
 import { parseAmountToMinor, shiftPeriod, todayISO } from '../lib/money.js';
 
+import { spending, spendingQuery } from '../analytics/spending.js';
 import { expenseOverview, expenseOptions } from '../expenses.js';
 
 export const analyticsRoutes = new Hono<AppEnv>();
 analyticsRoutes.use('*', requireAuth);
+
+analyticsRoutes.post('/spending', async c => {
+  c.header('Cache-Control','no-store');
+  const filters = spendingQuery.safeParse(await c.req.json().catch(()=>null));
+  if (!filters.success) return c.json({error:'Filtros de gastos inválidos.'},400);
+  return c.json(spending(c.get('user').householdId,filters.data));
+});
 
 analyticsRoutes.get('/expense-options', c => c.json(expenseOptions(c.get('user').householdId)));
 analyticsRoutes.get('/expenses', c => {
