@@ -74,6 +74,17 @@ export type SpendingQuery = {
   filters:SpendingFilter[]; pending:boolean; groupBy:Dimension; offset:number;
 };
 interface Amounts {count:number; totalMinor:number; positiveMinor:number; refundMinor:number}
+export interface Answer extends Pick<Amounts,'count'|'totalMinor'> {
+  scope:string;warning:string;query:SpendingQuery;
+  groups:Array<Amounts & {key:string|null;name:string}>;
+}
+export interface Daily {
+  enabled:boolean;at:string;day:string;checked:boolean;
+  reports:Array<{day:string;createdAt:number;facts:Array<{
+    currency:'ARS'|'USD';today:Amounts;pending:Amounts;count:number;totalMinor:number;
+    top:{name:string;totalMinor:number}|null;
+  }>}>;
+}
 export interface Spending extends Amounts {
   ranking:Array<Amounts & {key:string|null;name:string}>;
   details:Array<{id:string;date:string;movementMinor:number;amountMinor:number;parts:Array<ExpenseItem & {merchantName:string|null}>}>;
@@ -330,6 +341,10 @@ export const api = {
     del<{ accion: 'archivada' | 'borrada' }>(`/categories/${id}`),
 
   expenseOptions: () => get<{concepts:{concept:string;categoryId:string|null}[];recipients:string[]}>('/analytics/expense-options'),
+  ask:(message:string)=>post<Answer>('/assistant/ask',{message}),
+  daily:()=>get<Daily>('/assistant/daily'),
+  setDaily:(enabled:boolean,at:string)=>post<Daily>('/assistant/daily',{enabled,at}),
+  checkin:(day:string,checked:boolean)=>post<Daily>('/assistant/checkin',{day,checked}),
   confirmCapture: (operationId:string,drafts:import('./capture').Confirmation[],expectedUser:string) =>
     post<{ids:string[];totals:{ARS:number;USD:number}}>('/capture/confirm',{operationId,drafts,expectedUser}),
   spending: (query:SpendingQuery) => post<Spending>('/analytics/spending',query),

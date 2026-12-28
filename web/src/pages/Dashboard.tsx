@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRefresh } from '../App';
+import Assistant from '../components/Assistant';
 import TextCapture from '../components/TextCapture';
 import EditTransaction from '../components/EditTransaction';
 import { api, type Dimension, type Spending, type SpendingQuery, type Transaction } from '../lib/api';
@@ -76,6 +77,7 @@ export default function Dashboard() {
 
   return <div className="space-y-3 p-3 pb-24">
     <TextCapture />
+    <Assistant onView={(next,names)=>{setTrail(names);setAll(false);setQuery(next);}}/>
     <header className="flex items-center justify-between">
       <button className="btn-ghost" aria-label="Mes anterior" onClick={()=>reset({period:shiftPeriod(period,1)})}>‹</button>
       <h1 className="text-lg font-bold capitalize">{periodLabel(period)}</h1>

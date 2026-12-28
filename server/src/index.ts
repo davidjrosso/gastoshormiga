@@ -11,6 +11,8 @@ import { analyticsRoutes } from './routes/analytics.js';
 import { authRoutes } from './routes/auth.js';
 import { dataRoutes } from './routes/data.js';
 import { recurringRoutes } from './routes/recurring.js';
+import { startDaily } from './assistant/daily.js';
+import { assistantRoutes } from './routes/assistant.js';
 import { captureRoutes } from './routes/capture.js';
 import { transactionRoutes } from './routes/transactions.js';
 import { statementRoutes } from './routes/statements.js';
@@ -43,6 +45,7 @@ app.get('/api/health', (c) =>
 
 app.route('/api/auth', authRoutes);
 app.route('/api/transactions', transactionRoutes);
+app.route('/api/assistant', assistantRoutes);
 app.route('/api/capture', captureRoutes);
 app.route('/api/statements', statementRoutes);
 app.route('/api/events', eventRoutes);
@@ -87,6 +90,7 @@ if (isProd && existsSync(WEB_DIST)) {
 
 purgeExpiredSessions();
 startRateScheduler();
+startDaily();
 
 // Por defecto solo escucha en loopback: en el VPS quien habla con internet es
 // nginx, y este proceso no tiene por qué ser alcanzable directamente. Si el

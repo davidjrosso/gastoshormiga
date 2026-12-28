@@ -304,6 +304,21 @@ const MIGRATIONS: string[] = [
     source_json TEXT NOT NULL
   );
   `,
+  // v12
+  `
+  CREATE TABLE assistant_preferences (
+    user_id TEXT PRIMARY KEY REFERENCES users(id), enabled INTEGER NOT NULL,
+    at_time TEXT NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE daily_digests (
+    user_id TEXT NOT NULL REFERENCES users(id), household_id TEXT NOT NULL REFERENCES households(id),
+    day TEXT NOT NULL, created_at INTEGER NOT NULL, facts_json TEXT NOT NULL,
+    PRIMARY KEY(user_id,day)
+  );
+  CREATE TABLE daily_checkins (
+    user_id TEXT NOT NULL REFERENCES users(id), day TEXT NOT NULL, PRIMARY KEY(user_id,day)
+  );
+  `,
 ];
 
 export function runMigrations(db: BetterSqlite3.Database): { from: number; to: number } {

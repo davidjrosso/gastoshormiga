@@ -42,14 +42,14 @@ test('A02 lote inválido se revierte completo y admite corrección',async()=>{
 test('A16 restaurar instantánea sintética v9 y migrar de nuevo conserva originales',()=>{
   const db=new Database(':memory:');
   runMigrations(db);
-  db.exec("DROP TABLE statement_sources; DROP TABLE capture_receipts; PRAGMA user_version=9; INSERT INTO households(id,name) VALUES('test','Casa')");
+  db.exec("DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE capture_receipts; PRAGMA user_version=9; INSERT INTO households(id,name) VALUES('test','Casa')");
   const snapshot=db.serialize();
   const restored=new Database(snapshot);
   try {
     assert.equal(restored.pragma('user_version',{simple:true}),9);
     const before=restored.prepare('SELECT * FROM households').all();
     for(const copy of [db,restored]) {
-      assert.deepEqual(runMigrations(copy),{from:9,to:11});
+      assert.deepEqual(runMigrations(copy),{from:9,to:12});
       assert.deepEqual(copy.prepare('SELECT * FROM households').all(),before);
       assert.equal(copy.pragma('integrity_check',{simple:true}),'ok');
       assert.deepEqual(copy.pragma('foreign_key_check'),[]);

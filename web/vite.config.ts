@@ -59,7 +59,7 @@ export default defineConfig({
         // Las navegaciones a la API (p. ej. la vuelta de OAuth de Mercado Libre) van al servidor.
         navigateFallbackDenylist: [/\/api\//],
         runtimeCaching: [
-          { urlPattern: /\/api\/(?:transactions|accounts|categories|merchants)(?:\/|$|\?)/, handler: 'NetworkOnly' },
+          { urlPattern: /\/api\/(?:assistant|transactions|accounts|categories|merchants)(?:\/|$|\?)/, handler: 'NetworkOnly' },
           { urlPattern: /\/api\/(?:shopping|auth|ml)(?:\/|$|\?)/, handler: 'NetworkOnly' },
           { urlPattern: /\/api\/events(?:\/|\?|$)/, handler: 'NetworkOnly' },
           { urlPattern: /\/api\/analytics\/installments(?:\?|$)/, handler: 'NetworkOnly' },
