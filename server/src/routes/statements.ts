@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { requireAuth, type AppEnv } from '../auth.js';
+import { importExternal } from '../statements/external.js';
 import { parseBbvaVisa } from '../import/bbva-visa.js';
 import { extractPdf } from '../statements/extract.js';
 import { fromParsed } from '../statements/model.js';
@@ -54,6 +55,15 @@ statementRoutes.post('/:id/movements', async (c) => {
 statementRoutes.get('/:id', (c) =>
   c.json(getStatement(c.get('user').householdId, c.req.param('id'))),
 );
+statementRoutes.post('/import-json',bodyLimit({
+  maxSize:1024*1024,onError:c=>c.json({error:'El JSON supera 1 MB.'},413),
+}),async c=>{
+  const raw=await c.req.text();
+  if(Buffer.byteLength(raw)>1024*1024)return c.json({error:'El JSON supera 1 MB.'},413);
+  let json:unknown;
+  try {json=JSON.parse(raw);} catch {return c.json({error:'JSON inválido. Revisá comillas y separadores.'},400);}
+  return c.json(importExternal(c.get('user').householdId,json));
+});
 statementRoutes.post('/analyze', async (c) => {
   const file = (await c.req.parseBody()).file;
   if (!(file instanceof File)) return c.json({ error: 'Selecciona un PDF.' }, 400);

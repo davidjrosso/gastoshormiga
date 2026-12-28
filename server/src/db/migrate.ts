@@ -297,6 +297,13 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (household_id,user_id,operation_id)
   );
   `,
+  // v11
+  `
+  CREATE TABLE statement_sources (
+    statement_id TEXT PRIMARY KEY REFERENCES card_statements(id),
+    source_json TEXT NOT NULL
+  );
+  `,
 ];
 
 export function runMigrations(db: BetterSqlite3.Database): { from: number; to: number } {

@@ -34,8 +34,10 @@ export function getStatement(household: string, id: string): StatementRecord {
       'SELECT id, holder, currency, amount_minor AS amountMinor, kind, date, note FROM card_settlements WHERE statement_id = ? ORDER BY date, created_at',
     )
     .all(id) as Settlement[];
+  const source=sqlite.prepare('SELECT source_json FROM statement_sources WHERE statement_id=?').get(id) as {source_json:string}|undefined;
   return {
     id,
+    ...(source?{sourceJson:source.source_json}:{}),
     document: JSON.parse(row.document_json),
     status: row.status,
     revision: row.revision,
@@ -111,6 +113,12 @@ export function saveStatement(
         if (!account) throw new LedgerError('Selecciona una tarjeta activa de tu hogar.');
       }
       if (confirm) {
+        if(old.sourceJson){
+          if(!document.lines.length || document.lines.some(l=>l.amountMinor===0 ||
+            (['pago','credito_percepcion'].includes(l.kind) && l.amountMinor>=0) ||
+            (!['consumo','pago','credito_percepcion'].includes(l.kind) && l.amountMinor<0)))
+            throw new LedgerError('Revisá signos e importes del JSON.');
+        }
         const summary = summarize(document);
         if (summary.errors.length) throw new LedgerError(summary.errors.join(' '));
         if (summary.pending)

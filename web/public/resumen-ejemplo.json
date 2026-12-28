@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "documentType": "card_statement",
+  "issuer": "Banco demostración",
+  "brand": "Mastercard",
+  "accountTail": "1234",
+  "period": "2026-10",
+  "closeDate": "2026-10-30",
+  "dueDate": "2026-11-10",
+  "balances": [
+    {
+      "currency": "ARS",
+      "previousMinor": 30000,
+      "finalMinor": 12345
+    },
+    {
+      "currency": "USD",
+      "previousMinor": 0,
+      "finalMinor": 900
+    }
+  ],
+  "holders": [
+    {
+      "name": "Titular A",
+      "subtotals": [
+        {
+          "currency": "ARS",
+          "amountMinor": 12345
+        },
+        {
+          "currency": "USD",
+          "amountMinor": 900
+        }
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "date": "2026-10-01",
+      "description": "Pago del resumen",
+      "currency": "ARS",
+      "amountMinor": -30000,
+      "kind": "pago",
+      "holder": null,
+      "coupon": null,
+      "installment": null,
+      "page": 1,
+      "line": 1,
+      "warning": null
+    },
+    {
+      "date": "2026-10-02",
+      "description": "Almacén",
+      "currency": "ARS",
+      "amountMinor": 12345,
+      "kind": "consumo",
+      "holder": "Titular A",
+      "coupon": null,
+      "installment": {
+        "n": 1,
+        "of": 3
+      },
+      "page": 1,
+      "line": 2,
+      "warning": null
+    },
+    {
+      "date": "2026-10-03",
+      "description": "Servicio",
+      "currency": "USD",
+      "amountMinor": 900,
+      "kind": "consumo",
+      "holder": "Titular A",
+      "coupon": null,
+      "installment": null,
+      "page": 1,
+      "line": 3,
+      "warning": null
+    }
+  ]
+}

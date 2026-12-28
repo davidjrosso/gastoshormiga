@@ -34,6 +34,7 @@ export default function Tarjetas() {
   const lock = useRef(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [json,setJson]=useState('');
   const [text, setText] = useState('');
   const [tab, setTab] = useState('personas');
   const [filter, setFilter] = useState('');
@@ -186,6 +187,28 @@ export default function Tarjetas() {
       )}
       {!record && (
         <section>
+          <details className="card mb-4">
+            <summary className="cursor-pointer font-semibold">Importar análisis IA · JSON</summary>
+            <p className="my-2 text-sm">Usá el formato de Hormiga. Ocultá números completos y datos personales innecesarios.</p>
+            <a className="underline" download href={import.meta.env.BASE_URL+'resumen-ejemplo.json'}>Descargar ejemplo</a>
+            {' · '}<a className="underline" download href={import.meta.env.BASE_URL+'resumen-v1.schema.json'}>Esquema v1</a>
+            <input className="my-3 block w-full" type="file" accept=".json,application/json" aria-label="Archivo JSON"
+              disabled={!!busy} onChange={e=>{
+                const f=e.target.files?.[0];e.target.value='';
+                if(f)void act('Leyendo JSON…',async()=>{
+                  if(f.size>1048576) throw Error('El JSON supera 1 MB.');
+                  setJson(await f.text());
+                });
+              }}/>
+            <textarea className="input font-mono text-sm" rows={7} aria-label="JSON editable" placeholder="Pegá el JSON o elegí el archivo" value={json}
+              disabled={!!busy} onChange={e=>setJson(e.target.value)}/>
+            <button className="btn-primary mt-2" disabled={!!busy||!json.trim()} onClick={()=>void act('Validando…',async()=>{
+              const result=await statements.importJson(json);
+              accept(result.record);setText('');setJson('');setTab('personas');setFilter('');
+              setNotice(result.duplicate?'Ya estaba importado. Se abrió el registro existente.':'Borrador creado. Revisá la tarjeta, los titulares y la conciliación.');
+              await load();
+            })}>Validar y abrir borrador</button>
+          </details>
           <h2>Resumenes cargados</h2>
           {!list.length && !busy && <p className="st-empty">No hay resumenes cargados.</p>}
           <div className="st-list">
@@ -216,6 +239,10 @@ export default function Tarjetas() {
       )}
       {record && doc && summary && (
         <>
+          {record.sourceJson && <details className="card mb-3">
+            <summary className="cursor-pointer">Fuente JSON original · páginas y líneas</summary>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all text-xs">{JSON.stringify(JSON.parse(record.sourceJson),null,2)}</pre>
+          </details>}
           <StatementMovements key={record.id} record={record} />
           <form
             ref={form}

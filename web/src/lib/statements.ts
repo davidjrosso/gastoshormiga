@@ -42,6 +42,7 @@ export const statements = {
     request<{ created: number; linked: number; deferred: boolean }>(`/${id}/movements`, { method: 'POST', body: JSON.stringify(mappings) }),
   list: () => request<StatementListItem[]>(''),
   get: (id: string) => request<StatementRecord>(`/${id}`),
+  importJson: (body:string)=>request<{record:StatementRecord;duplicate:boolean}>('/import-json',{method:'POST',body}),
   analyze: (file: File) => {
     const form = new FormData();
     form.set('file', file);

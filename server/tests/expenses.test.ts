@@ -31,13 +31,13 @@ function statement(f:Fixture,closeDate:string,n:number|null,coupon='1234') {
  return (sqlite.prepare('SELECT transaction_id AS id FROM card_movement_links WHERE statement_id=?').get(record.id) as {id:string}).id;
 }
 
-test('v8 to v10 preserves all old rows, is repeatable and rejects newer schemas',()=>{
+test('v8 to v11 preserves all old rows, is repeatable and rejects newer schemas',()=>{
  const db=new Database(':memory:');try{
-  runMigrations(db);db.exec('DROP TABLE capture_receipts; DROP TABLE card_concept_rules;DROP TABLE expense_details;PRAGMA user_version=8');
+  runMigrations(db);db.exec('DROP TABLE statement_sources; DROP TABLE capture_receipts; DROP TABLE card_concept_rules;DROP TABLE expense_details;PRAGMA user_version=8');
   db.exec("INSERT INTO households(id,name) VALUES('h','Test');INSERT INTO accounts(id,household_id,name,type) VALUES('a','h','Caja','efectivo');INSERT INTO transactions(id,household_id,type,date,account_id,amount_minor) VALUES('t','h','gasto','2026-10-01','a',12345)");
   const before=db.prepare('SELECT * FROM transactions').all();
-  assert.deepEqual(runMigrations(db),{from:8,to:10});assert.deepEqual(db.prepare('SELECT * FROM transactions').all(),before);
-  assert.deepEqual(runMigrations(db),{from:10,to:10});db.pragma('user_version=11');assert.throws(()=>runMigrations(db),/más viejo/);
+  assert.deepEqual(runMigrations(db),{from:8,to:11});assert.deepEqual(db.prepare('SELECT * FROM transactions').all(),before);
+  assert.deepEqual(runMigrations(db),{from:11,to:11});db.pragma('user_version=12');assert.throws(()=>runMigrations(db),/más viejo/);
  }finally{db.close();}
 });
 test('legacy concept and recipient are suggestions, never financial rewrites',()=>{

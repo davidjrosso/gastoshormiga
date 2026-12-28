@@ -42,6 +42,7 @@ export interface StatementRecord {
   document: StatementDocument;
   settlements: Settlement[];
   sourceName: string;
+  sourceJson?: string;
 }
 export const holderKey = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleUpperCase('es-AR');
 export function proportionalAllocation(
