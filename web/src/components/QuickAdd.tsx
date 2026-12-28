@@ -19,6 +19,7 @@ type Kind = 'gasto' | 'ingreso' | 'transferencia';
  * fecha de hoy por defecto y escondida, y guardar disponible apenas hay monto.
  */
 export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [operationId]=useState(()=>crypto.randomUUID());
   const [expense,setExpense]=useState(()=>({...emptyExpense(),recipient:''}));
   const [kind, setKind] = useState<Kind>('gasto');
   const [amount, setAmount] = useState('');
@@ -92,6 +93,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
     setBusy(true);
     try {
       await api.createTransaction({
+        operationId,
         type: kind,
         ...(kind==='gasto'?{expense:{...expense,reviewed:expense.reviewed && !!expense.concept.trim()}}:{}),
         amount,

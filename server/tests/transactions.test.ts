@@ -5,6 +5,7 @@
  * importa acá vive en el handler: la validación, el aislamiento entre hogares
  * y la decisión de recongelar o no la cotización.
  */
+import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
 import { describe, it } from 'node:test';
@@ -13,6 +14,17 @@ import { transactionRoutes } from '../src/routes/transactions.js';
 
 const app = new Hono();
 app.route('/transactions', transactionRoutes);
+
+it('un reintento manual devuelve el mismo movimiento y rechaza otro importe',async()=>{
+  const f=makeHousehold(),operationId=randomUUID(),token=makeSession(f.userId);
+  const send=(amount:string)=>app.request('/transactions',{method:'POST',
+    headers:{cookie:'hormiga_session='+token,'Content-Type':'application/json'},
+    body:JSON.stringify({operationId,amount,accountId:f.accountId,type:'gasto'})});
+  const first=await send('30,25');
+  assert.equal(first.status,201);
+  assert.deepEqual(await (await send('30,25')).json(),await first.json());
+  assert.equal((await send('60')).status,409);
+});
 
 describe('GET /transactions: detalle por categoría', () => {
   it('filtra por mes, gasto y categoría sin mezclar hogares; incluye Sin categoría', async () => {

@@ -22,7 +22,7 @@ function unique<T>(options:T[]) {
 }
 const norm=(s:string)=>s.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
 
-export function parseCapture(input:string,today:string,accounts:Account[],categories:Category[],payer:string):Draft[] {
+export function parseCapture(input:string,today:string,accounts:Omit<Account,'balanceMinor'>[],categories:Category[],payer:string):Draft[] {
   const text=input.trim().replace(/\s+/g,' ');
   if(!text || text.length>800) throw Error('Ingresá un mensaje de hasta 800 caracteres.');
   if (/\b(resumen|saldo|tarjeta|transferencia|reintegro|devoluci[oó]n|cuotas?|pago de tarjeta|pagu[eé] (?:la )?(?:tarjeta|visa|mastercard))\b/i.test(text))

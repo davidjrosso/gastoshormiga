@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {draftStore} from '../src/lib/draft-store.ts';
+import {parseCapture} from '../src/lib/capture.ts';
+test('A04 conserva operación, aísla perfiles y no almacena saldos ni montos en favoritos',()=>{
+  const map=new Map<string,string>();
+  const storage={get length(){return map.size},key:(i:number)=>[...map.keys()][i]??null,
+    setItem:(k:string,v:string)=>map.set(k,v),getItem:(k:string)=>map.get(k)??null,
+    removeItem:(k:string)=>map.delete(k),clear:()=>map.clear()} as Storage;
+  const open=(h='h',u='u')=>draftStore(h,u,()=>storage);
+  const account={accountId:'a',type:'efectivo',currency:'ARS',name:'Caja',balanceMinor:987654};
+  open().cache([account],[]);
+  const rows=parseCapture('35 mil en combustible','2026-10-03',[account],[],'u');
+  open().favoritesSet(rows);
+  assert.ok(!JSON.stringify([...map.values()]).includes('987654'));
+  assert.ok(!('amount' in open().favorites()[0]));
+  const draft={id:'op',text:'test',rows};
+  open().save(draft);
+  assert.deepEqual(open().list(),[draft]);
+  assert.deepEqual(open('h','v').list(),[]);
+  assert.deepEqual(open('i').list(),[]);
+  const queued={...draft,confirmed:[{amountMinor:3500000,currency:'ARS' as const,date:'2026-10-03',concept:'combustible',
+    accountId:'a',merchant:'',recipient:'',categoryId:null,paidByUserId:'u'}]};
+  open().save(queued);
+  assert.throws(()=>open().save(draft));
+  assert.deepEqual(open().list()[0],queued);
+  open().unlock(queued);
+  assert.deepEqual(open().list(),[draft]);
+  open().remove(draft.id);
+  assert.deepEqual(open().list(),[]);
+});

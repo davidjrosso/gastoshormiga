@@ -10,6 +10,7 @@ import { resolveMerchant } from './transactions.js';
 
 const text = z.string().trim().max(160);
 const batch = z.object({
+  expectedUser:z.string().optional(),
   operationId:z.string().uuid(),
   drafts:z.array(z.object({
     date:z.string().date(),
@@ -31,6 +32,8 @@ captureRoutes.post('/confirm',async c=>{
   const input=batch.safeParse(await c.req.json().catch(()=>null));
   if (!input.success) return c.json({error:'Revisá los importes, fechas y cuentas.'},400);
   const {householdId:home,id:user}=c.get('user');
+  if(input.data.expectedUser && input.data.expectedUser!==user)
+    return c.json({error:'La sesión cambió. Volvé a abrir Hormiga.'},403);
   const {operationId,drafts}=input.data;
   const hash=createHash('sha256').update(JSON.stringify(drafts)).digest('hex');
   try {

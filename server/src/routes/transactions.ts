@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -35,6 +36,7 @@ export function resolveMerchant(householdId: string, name: string | undefined | 
 }
 
 const createSchema = z.object({
+  operationId:z.string().uuid().optional(),
   expense: expenseSchema.optional(),
   type: z.enum(['gasto', 'ingreso', 'transferencia']),
   amount: z.union([z.string(), z.number()]),
@@ -123,7 +125,18 @@ transactionRoutes.post('/', async (c) => {
   const rateType = householdRateType(user.householdId);
   const usdRateMinor = getRateForDate(rateType, date);
 
+  const op=d.operationId ? 'manual:'+d.operationId : null;
+  const hash=createHash('sha256').update(JSON.stringify(d)).digest('hex');
   const row = sqlite.transaction(() => {
+  if(op){
+    const receipt=sqlite.prepare('SELECT request_hash,result_json FROM capture_receipts WHERE household_id=? AND user_id=? AND operation_id=?')
+      .get(user.householdId,user.id,op) as {request_hash:string;result_json:string}|undefined;
+    if(receipt){
+      if(receipt.request_hash!==hash) return null;
+      return db.select().from(transactions).where(and(eq(transactions.id,JSON.parse(receipt.result_json).id),
+        eq(transactions.householdId,user.householdId))).get() ?? null;
+    }
+  }
   const created = db
     .insert(transactions)
     .values({
@@ -147,8 +160,11 @@ transactionRoutes.post('/', async (c) => {
     .all()[0];
   if (d.eventId) setTransactionEvent(created.id, d.eventId);
   if (d.expense) saveExpense(user.householdId,created.id,d.expense);
+  if(op) sqlite.prepare('INSERT INTO capture_receipts VALUES (?,?,?,?,?,?)')
+    .run(user.householdId,user.id,op,hash,JSON.stringify({id:created.id}),Date.now());
   return created;
   }).immediate();
+  if(!row) return c.json({error:'La operación ya se procesó. Revisá Movimientos.'},409);
 
   return c.json(row, 201);
 });
