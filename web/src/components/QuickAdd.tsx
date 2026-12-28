@@ -19,7 +19,7 @@ type Kind = 'gasto' | 'ingreso' | 'transferencia';
  * fecha de hoy por defecto y escondida, y guardar disponible apenas hay monto.
  */
 export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [expense,setExpense]=useState(emptyExpense);
+  const [expense,setExpense]=useState(()=>({...emptyExpense(),recipient:''}));
   const [kind, setKind] = useState<Kind>('gasto');
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
         setAccounts(accs);
         setMerchants(mers.map((m) => m.name));
         if (accs.length > 0) {
-          setAccountId(accs[0].accountId);
+          if (accs.length===1) setAccountId(accs[0].accountId);
           const usd = accs.find((a) => a.currency === 'USD');
           if (usd) setToAccountId(usd.accountId);
         }
@@ -93,7 +93,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
     try {
       await api.createTransaction({
         type: kind,
-        ...(kind==='gasto'?{expense}:{}),
+        ...(kind==='gasto'?{expense:{...expense,reviewed:expense.reviewed && !!expense.concept.trim()}}:{}),
         amount,
         currency: fromAccount?.currency ?? 'ARS',
         date,
@@ -158,6 +158,12 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
             onChange={(e) => setAmount(e.target.value)}
           />
 
+          {kind!=='transferencia' && <label className="mt-3 block text-sm">Medio de pago · {date}
+            <select className="input mt-1" value={accountId} onChange={e=>setAccountId(e.target.value)}>
+              <option value="">Elegí una cuenta</option>
+              {accounts.map(a=><option key={a.accountId} value={a.accountId}>{a.name} · {a.currency}</option>)}
+            </select>
+          </label>}
           {isFx && (
             <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
               <label className="label" htmlFor="amountTo">
@@ -233,6 +239,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
               <label className="label" htmlFor="from">Desde</label>
               <select id="from" className="input mt-1" value={accountId}
                       onChange={(e) => setAccountId(e.target.value)}>
+                <option value="">Elegí una cuenta</option>
                 {accounts.map((a) => (
                   <option key={a.accountId} value={a.accountId}>
                     {a.name} ({a.currency})
@@ -279,19 +286,6 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
               <input id="date" type="date" className="input mt-1" value={date}
                      onChange={(e) => setDate(e.target.value)} />
             </div>
-            {kind !== 'transferencia' && (
-              <div>
-                <label className="label" htmlFor="account">Cuenta</label>
-                <select id="account" className="input mt-1" value={accountId}
-                        onChange={(e) => setAccountId(e.target.value)}>
-                  {accounts.map((a) => (
-                    <option key={a.accountId} value={a.accountId}>
-                      {a.name} ({a.currency})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
             <div>
               <label className="label" htmlFor="note">Nota</label>
               <input id="note" className="input mt-1" value={note}
@@ -303,7 +297,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
             className="mt-3 w-full py-2 text-sm text-ink-mute underline dark:text-slate-400"
             onClick={() => setShowDetails(true)}
           >
-            Cambiar fecha, cuenta o agregar nota
+            Cambiar fecha o agregar nota
           </button>
         )}
 
@@ -315,8 +309,10 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
 
         <div className="sticky bottom-0 mt-4 flex gap-2 bg-slate-100 py-3 dark:bg-slate-950">
           <button className="btn-ghost flex-1" onClick={onClose}>Cancelar</button>
-          <button className="btn-primary flex-[2]" onClick={save} disabled={busy || !amount || (kind==='gasto' && expense.reviewed && !expense.concept.trim())}>
-            {busy ? 'Guardando…' : 'Guardar'}
+          <button className="btn-primary flex-[2]" onClick={save} disabled={busy || !amount || !fromAccount}>
+            {busy ? 'Guardando…' : kind==='gasto' && (!expense.reviewed || !expense.concept.trim() ||
+              (expense.parts.length ? expense.parts : [expense]).some(p=>!p.categoryId || !p.recipient.trim()))
+              ? 'Guardar para revisar' : 'Guardar'}
           </button>
         </div>
       </div>

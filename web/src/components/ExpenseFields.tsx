@@ -33,7 +33,7 @@ export default function ExpenseFields({value,onChange,categories,amount,currency
   }
   const choices=[...categories,...added].filter((c,i,all)=>c.kind==='gasto'&&all.findIndex(x=>x.id===c.id)===i).sort((a,b)=>a.name.localeCompare(b.name,'es'));
   const selectCategory=(selected:string|null,set:(v:string|null)=>void)=><select aria-label="Categoría del consumo" className="input" value={selected??''} onChange={e=>set(e.target.value||null)}>
-    <option value="">Sin categoría · revisar después</option>{choices.filter(c=>c.id===selected||!/^Hij[oa]\s|\bFlor$/i.test(c.name)).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>;
+    <option value="">Sin categoría · revisar después</option>{choices.filter(c=>c.id===selected||!/^Hij[oa]\s|\bFlor$/i.test(c.name)).map(c=><option key={c.id} value={c.id}>{c.parentId && choices.find(p=>p.id===c.parentId)?.name+' › '}{c.name}</option>)}</select>;
   const total=value.parts.reduce((s,p)=>s+p.amountMinor,0);
   return <div className="card mt-3 space-y-3">
     <label className="block font-semibold" htmlFor={`${id}-concept`}>¿Qué compraste o pagaste?</label>

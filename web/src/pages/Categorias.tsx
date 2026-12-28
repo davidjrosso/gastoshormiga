@@ -42,8 +42,8 @@ export default function Categorias() {
       setTimeout(() => setAviso(null), 5000);
       cargar();
       bump();
-    } catch {
-      setError('No se pudo borrar');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo borrar');
     }
   }
 
@@ -102,7 +102,7 @@ export default function Categorias() {
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
-                    {c.name}
+                    {c.parentId && categorias.find(p=>p.id===c.parentId)?.name + ' › '}{c.name}
                     {c.archived && (
                       <span className="ml-2 text-xs font-normal text-ink-mute">archivada</span>
                     )}
@@ -153,6 +153,7 @@ export default function Categorias() {
 
       {(editando || creando) && (
         <Editor
+          categorias={categorias}
           categoria={editando}
           kind={editando?.kind ?? creando!}
           onCerrar={() => { setEditando(null); setCreando(null); }}
@@ -164,13 +165,15 @@ export default function Categorias() {
 }
 
 function Editor({
-  categoria, kind, onCerrar, onGuardado,
+  categorias, categoria, kind, onCerrar, onGuardado,
 }: {
+  categorias: Category[];
   categoria: Category | null;
   kind: 'gasto' | 'ingreso';
   onCerrar: () => void;
   onGuardado: () => void;
 }) {
+  const [parentId,setParentId] = useState(categoria?.parentId ?? null);
   const [name, setName] = useState(categoria?.name ?? '');
   const [icon, setIcon] = useState('lucide:' + categoryIconId(categoria?.icon, categoria?.name));
   const [iconSearch, setIconSearch] = useState('');
@@ -184,9 +187,9 @@ function Editor({
     setError(null);
     try {
       if (categoria) {
-        await api.updateCategory(categoria.id, { name, icon, color, isFixed });
+        await api.updateCategory(categoria.id, { name, icon, color, isFixed, parentId });
       } else {
-        await api.createCategory({ name, kind, icon, color, isFixed });
+        await api.createCategory({ name, kind, icon, color, isFixed, parentId });
       }
       onGuardado();
     } catch (e) {
@@ -217,6 +220,16 @@ function Editor({
             />
           </div>
 
+          {kind==='gasto' && <label className="block text-sm">Categoría principal
+            <select className="input mt-1" value={parentId??''} onChange={e=>setParentId(e.target.value||null)}
+              disabled={!!categoria && categorias.some(c=>c.parentId===categoria.id)}>
+              <option value="">Es una categoría principal</option>
+              {categorias.filter(c=>c.kind==='gasto' && !c.parentId && !c.archived && c.id!==categoria?.id)
+                .map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            {categoria && (categoria.parentId??null)!==parentId &&
+              <span className="text-amber-700">También cambiará la agrupación de gastos anteriores de {categoria.name}.</span>}
+          </label>}
           <div>
             <p className="label mb-2">Ícono</p>
             <IconPicker value={icon} onChange={setIcon} search={iconSearch} onSearch={setIconSearch} />

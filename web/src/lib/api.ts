@@ -67,7 +67,22 @@ export interface Account {
   balanceMinor: number;
 }
 
+export type Dimension = 'category'|'subcategory'|'concept'|'merchant'|'recipient'|'payer';
+export type SpendingFilter = {field:Dimension; key:string|null};
+export type SpendingQuery = {
+  period:string; currency:'ARS'|'USD'; basis:'booked'|'consumed';
+  filters:SpendingFilter[]; pending:boolean; groupBy:Dimension; offset:number;
+};
+interface Amounts {count:number; totalMinor:number; positiveMinor:number; refundMinor:number}
+export interface Spending extends Amounts {
+  ranking:Array<Amounts & {key:string|null;name:string}>;
+  details:Array<{id:string;date:string;movementMinor:number;amountMinor:number;parts:Array<ExpenseItem & {merchantName:string|null}>}>;
+  pending:Amounts; today:Amounts; excludedInstallments:number;
+  sources:{manual:number;fixed:number;card:number};
+}
+
 export interface Category {
+  parentId?: string|null;
   id: string;
   name: string;
   kind: 'gasto' | 'ingreso';
@@ -302,6 +317,7 @@ export const api = {
   categories: (includeArchived = false) =>
     get<Category[]>(`/categories${includeArchived ? '?includeArchived=1' : ''}`),
   createCategory: (data: {
+    parentId?: string|null;
     name: string;
     kind: 'gasto' | 'ingreso';
     isFixed: boolean;
@@ -314,6 +330,7 @@ export const api = {
     del<{ accion: 'archivada' | 'borrada' }>(`/categories/${id}`),
 
   expenseOptions: () => get<{concepts:{concept:string;categoryId:string|null}[];recipients:string[]}>('/analytics/expense-options'),
+  spending: (query:SpendingQuery) => post<Spending>('/analytics/spending',query),
   expenses: (period:string,currency:string,basis:string) => get<ExpenseOverview>('/analytics/expenses?'+new URLSearchParams({period,currency,basis})),
   merchants: () => get<Array<{ id: string; name: string }>>('/merchants'),
 
