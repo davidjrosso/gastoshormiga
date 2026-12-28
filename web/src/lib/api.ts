@@ -330,6 +330,8 @@ export const api = {
     del<{ accion: 'archivada' | 'borrada' }>(`/categories/${id}`),
 
   expenseOptions: () => get<{concepts:{concept:string;categoryId:string|null}[];recipients:string[]}>('/analytics/expense-options'),
+  confirmCapture: (operationId:string,drafts:import('./capture').Confirmation[]) =>
+    post<{ids:string[];totals:{ARS:number;USD:number}}>('/capture/confirm',{operationId,drafts}),
   spending: (query:SpendingQuery) => post<Spending>('/analytics/spending',query),
   expenses: (period:string,currency:string,basis:string) => get<ExpenseOverview>('/analytics/expenses?'+new URLSearchParams({period,currency,basis})),
   merchants: () => get<Array<{ id: string; name: string }>>('/merchants'),

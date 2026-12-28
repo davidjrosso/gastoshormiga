@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRefresh } from '../App';
+import TextCapture from '../components/TextCapture';
 import EditTransaction from '../components/EditTransaction';
 import { api, type Dimension, type Spending, type SpendingQuery, type Transaction } from '../lib/api';
 import { currentPeriod, dayLabel, money, pct, periodLabel, shiftPeriod } from '../lib/format';
@@ -8,6 +9,7 @@ const labels: Record<Dimension,string> = {
   category:'Categorías', subcategory:'Subcategorías', concept:'Conceptos',
   merchant:'Comercios', recipient:'Destinatarios', payer:'Pagadores',
 };
+const movements = (n:number)=>n===1?'1 movimiento':n+' movimientos';
 const dimensions = Object.keys(labels) as Dimension[];
 const initial = (): SpendingQuery => ({
   period: currentPeriod(), currency:'ARS', basis:'booked', groupBy:'category',
@@ -18,13 +20,13 @@ export default function Dashboard() {
   const [query,setQuery] = useState(initial);
   const [trail,setTrail] = useState<string[]>([]);
   const [all,setAll] = useState(false);
-  const [result,setResult] = useState<{query:SpendingQuery; data:Spending}>();
+  const [result,setResult] = useState<{query:SpendingQuery; data:Spending; token:number}>();
   const [editing,setEditing] = useState<Transaction|null>(null);
   const [error,setError] = useState('');
   const [opening,setOpening] = useState(false);
   const {token,bump} = useRefresh();
   const {period,currency,basis,filters,pending,groupBy,offset} = query;
-  const data = result?.query===query ? result.data : undefined;
+  const data = result?.query===query && result.token===token ? result.data : undefined;
   const amount = (n:number)=>money(n,currency);
   const available = dimensions.filter(d=>!filters.some(f=>f.field===d));
 
@@ -37,7 +39,7 @@ export default function Dashboard() {
         setQuery({...query,offset:0});
         return;
       }
-      setResult({query,data});
+      setResult({query,data,token});
     }).catch(()=>{if(active) setError('No se pudo actualizar el informe.');});
     return ()=>{active=false;};
   },[query,token]);
@@ -73,6 +75,7 @@ export default function Dashboard() {
   }
 
   return <div className="space-y-3 p-3 pb-24">
+    <TextCapture />
     <header className="flex items-center justify-between">
       <button className="btn-ghost" aria-label="Mes anterior" onClick={()=>reset({period:shiftPeriod(period,1)})}>‹</button>
       <h1 className="text-lg font-bold capitalize">{periodLabel(period)}</h1>
@@ -100,7 +103,7 @@ export default function Dashboard() {
       <section className="rounded-2xl bg-ink p-5 text-white">
         <p className="text-sm text-slate-300">{pending || filters.length?'Neto filtrado':'Gasto neto registrado'} · {currency}</p>
         <p className="my-1 break-words text-3xl font-bold tabular">{amount(data.totalMinor)}</p>
-        <p className="text-sm">{data.count} movimientos{period===currentPeriod()?' · Mes en curso':''}</p>
+        <p className="text-sm">{movements(data.count)}{period===currentPeriod()?' · Mes en curso':''}</p>
         {!!data.refundMinor && <p className="mt-2 text-sm">Cargos {amount(data.positiveMinor)} · Reintegros {amount(data.refundMinor)}</p>}
         <details className="mt-3 border-t border-white/20 pt-2 text-xs text-slate-200">
           <summary className="cursor-pointer">Cobertura parcial o sin confirmar</summary>
@@ -113,12 +116,12 @@ export default function Dashboard() {
       {period===currentPeriod() && <section className="card border-l-4 border-ant">
         <h2 className="font-bold">Hormiga hoy</h2>
         <p className="mt-1 text-sm">{data.today.count
-          ? amount(data.today.totalMinor)+' en '+data.today.count+' movimientos con fecha de hoy.'
+          ? amount(data.today.totalMinor)+' en '+movements(data.today.count)+' con fecha de hoy.'
           : 'Sin registros con fecha de hoy en esta vista.'}</p>
       </section>}
       {!!data.pending.count && !pending && <button onClick={()=>change({pending:true})}
         className="w-full rounded-xl bg-amber-100 p-3 text-left text-sm font-semibold text-amber-950">
-        Revisar {data.pending.count} movimientos · {amount(data.pending.totalMinor)} en partes pendientes →
+        Revisar {movements(data.pending.count)} · {amount(data.pending.totalMinor)} en partes pendientes →
       </button>}
       {available.length>0 && <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -156,7 +159,7 @@ export default function Dashboard() {
           {m.amountMinor!==m.movementMinor && <span>Del total de {amount(m.movementMinor)}</span>}
           {m.parts.map((p,i)=><span className="mt-1 block" key={i}>
             {p.concept} · {p.categoryName}{m.parts.length>1 && ' · '+amount(p.amountMinor)}
-            <span className="block text-xs text-ink-mute">{p.merchantName??'Sin comercio'} · Para {p.recipient} · Pagó {p.paidBy}</span>
+            <span className="block text-xs text-ink-mute">{p.merchantName??'Sin comercio'} · {p.recipient==='Sin asignar'?'Destinatario pendiente':'Para '+p.recipient} · Pagó {p.paidBy}</span>
             {p.statementId && <span className="block text-xs">{p.originalDescription} · Compra {p.purchaseDate} · Cierre {p.bookedDate}
               {p.installment && ' · Cuota '+p.installment.n+'/'+p.installment.of}</span>}
             {p.needsReview && <span className="text-xs text-amber-700">Por revisar</span>}
