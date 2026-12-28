@@ -37,6 +37,7 @@ export function resolveMerchant(householdId: string, name: string | undefined | 
 
 const createSchema = z.object({
   operationId:z.string().uuid().optional(),
+  expectedUser:z.string().optional(),
   expense: expenseSchema.optional(),
   type: z.enum(['gasto', 'ingreso', 'transferencia']),
   amount: z.union([z.string(), z.number()]),
@@ -60,6 +61,8 @@ transactionRoutes.post('/', async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0].message }, 400);
   const d = parsed.data;
 
+  if(d.expectedUser && d.expectedUser!==user.id)
+    return c.json({error:'La sesión cambió. Volvé a abrir Hormiga.'},403);
   if (d.eventId && d.type !== 'gasto') return c.json({ error: 'Los eventos se asignan a gastos.' }, 400);
   try { validateEvent(user.householdId, d.eventId ?? null); }
   catch (error) { if (error instanceof EventError || error instanceof ExpenseError) return c.json({ error: error.message }, 400); throw error; }

@@ -28,4 +28,14 @@ test('A04 conserva operación, aísla perfiles y no almacena saldos ni montos en
   assert.deepEqual(open().list(),[draft]);
   open().remove(draft.id);
   assert.deepEqual(open().list(),[]);
+  const manual={operationId:'manual-1',expense:{concept:'Café',recipient:'',categoryId:null,quantity:null,
+    unit:'',parts:[],reviewed:false},amount:'123,45',date:'2026-02-02',accountId:'a',merchantName:'',
+    eventId:null,paidByUserId:'u',note:''};
+  open().saveManual(manual);
+  assert.deepEqual(open().manual(),manual);
+  assert.equal(open('h','other').manual(),null);
+  open().clearManual('unrelated');
+  assert.deepEqual(open().manual(),manual);
+  open().clearManual(manual.operationId);
+  assert.equal(open().manual(),null);
 });

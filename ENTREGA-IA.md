@@ -1,6 +1,6 @@
 # Hormiga IA · Continuidad para desarrollo
 
-Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Último cambio funcional `95c5be6` (0.9.0-alpha.4). La versión 0.9.0-alpha.5 agrega esta guía y sincroniza las versiones. La rama sigue en desarrollo. No hay autorización de despliegue.
+Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.9. La rama sigue en desarrollo. No hay autorización de despliegue.
 
 ## Cómo retomar
 
@@ -12,19 +12,19 @@ Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Último cambio funcional `95c
 
 - [Motor mensual](server/src/analytics/spending.ts) y [dashboard](web/src/pages/Dashboard.tsx). Ranking por categorías de dos niveles, conceptos, comercios, destinatarios y pagadores. Filtros por parte, detalle por movimiento, ARS y USD separados, fecha de imputación o compra sin cuotas. Mantener los pagos y previsiones fuera de los consumos.
 - [Carga manual](web/src/components/QuickAdd.tsx) y [borradores de texto](web/src/components/TextCapture.tsx). El [intérprete local](web/src/lib/capture.ts) usa reglas acotadas. El dictado depende del teclado. No se conectó un proveedor de IA.
-- [Confirmación](server/src/routes/capture.ts) atómica por lote con clave de operación. El usuario confirma explícitamente. La tarjeta «Hormiga hoy» muestra cifras de la vista actual. El asistente conversacional y el informe diario programado siguen pendientes.
+- [Confirmación](server/src/routes/capture.ts) atómica por lote con clave de operación. El usuario confirma explícitamente. La tarjeta «Hormiga hoy» muestra cifras de la vista actual. [Consultas e informes](server/src/assistant/) funcionan mediante reglas locales y el motor mensual. El informe es optativo por usuario y se genera en el servidor.
 
 ## Próximo trabajo recomendado
 
-Continuá el hito 2. Persistí los borradores y su clave de operación por hogar y usuario antes de confirmar. Hoy se pierden al recargar. Probá desconexión después de guardar en servidor, recarga, reintento sin duplicar y cambio de sesión sin exponer datos. La carga manual aún no comparte esa protección. Después abordá favoritos e importación JSON multibanco con el ledger existente. Conservá PDF/OCR y exigí conciliación antes de incorporar movimientos.
+La carga rápida y por texto guarda borradores y favoritos en el dispositivo. El botón + conserva un borrador manual. [Importación JSON](docs/IMPORTACION_IA.md) admite documentos del esquema v1, con validación, fuente preservada y conciliación. Verificá en Android la recuperación con red intermitente y varias pestañas. Después ampliá preguntas, cobertura y avisos según el backlog. Consultá antes de habilitar canales externos.
 
 ## Entorno y verificación
 
-**El arranque migra automáticamente a SQLite v10** y agrega `capture_receipts`. Usá una ruta `DATABASE_PATH` temporal independiente y datos sintéticos. No arranques esta rama sobre una base existente sin copia consistente y ensayo. El binario 0.8.0 rechaza v10. No mezcles la v3 de `feat/importar-resumen`.
+**El arranque migra automáticamente a SQLite v12**. v10 agrega comprobantes de operación, v11 la fuente del resumen y v12 preferencias, informes y registros diarios. Usá una ruta `DATABASE_PATH` temporal independiente y datos sintéticos. No arranques esta rama sobre una base existente sin copia consistente y ensayo. El binario 0.8.0 rechaza v12. No mezcles la v3 de `feat/importar-resumen`.
 
 Con Node ≥22.13.0, ejecutá en `server/` los comandos `npm run typecheck`, `npm test` y `npm run build`. En `web/` ejecutá `npm test` y `npm run build` con `APP_BASE=hormiga`. Sincronizá ambas versiones y lockfiles con cada cambio.
 
-En alpha.4 pasaron 154 pruebas del servidor y 6 web, typecheck y ambos builds. Se verificaron la restauración sintética v9 y el recorrido de carga hasta el editor en navegador. Quedan pendientes el ensayo con copia autorizada y la prueba real en Android.
+En alpha.9 pasaron 160 pruebas del servidor y 7 web, typecheck y ambos builds. Se verificaron la restauración sintética v9 y el recorrido de carga hasta el editor en navegador. Quedan pendientes el ensayo con copia autorizada y la prueba real en Android.
 
 ---
 

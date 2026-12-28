@@ -1,3 +1,4 @@
+import {draftStore} from '../lib/draft-store';
 import ExpenseFields, { emptyExpense } from './ExpenseFields';
 import CategoryIcon from './CategoryIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,48 +20,74 @@ type Kind = 'gasto' | 'ingreso' | 'transferencia';
  * fecha de hoy por defecto y escondida, y guardar disponible apenas hay monto.
  */
 export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [operationId]=useState(()=>crypto.randomUUID());
-  const [expense,setExpense]=useState(()=>({...emptyExpense(),recipient:''}));
+  const {me}=useAuth();
+  const store=useMemo(()=>draftStore(me!.household.id,me!.user.id,()=>localStorage),[me!.household.id,me!.user.id]);
+  const [restored]=useState(()=>{try{return store.manual();}catch{return null;}});
+  const [otherIds]=useState(()=>({ingreso:crypto.randomUUID(),transferencia:crypto.randomUUID()}));
+  const [operationId]=useState(()=>restored?.operationId??crypto.randomUUID());
+  const [expense,setExpense]=useState(()=>restored?.expense??({...emptyExpense(),recipient:''}));
   const [kind, setKind] = useState<Kind>('gasto');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(restored?.amount??'');
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [eventId, setEventId] = useState<string | null>(null);
-  const [merchantName, setMerchantName] = useState('');
-  const [accountId, setAccountId] = useState('');
+  const [eventId, setEventId] = useState<string | null>(restored?.eventId??null);
+  const [merchantName, setMerchantName] = useState(restored?.merchantName??'');
+  const [accountId, setAccountId] = useState(restored?.accountId??'');
   const [toAccountId, setToAccountId] = useState('');
   const [amountTo, setAmountTo] = useState('');
-  const [date, setDate] = useState(todayISO());
-  const [note, setNote] = useState('');
+  const [date, setDate] = useState(restored?.date??todayISO());
+  const [note, setNote] = useState(restored?.note??'');
   const [showDetails, setShowDetails] = useState(false);
 
-  const { me } = useAuth();
+
   // Quién puso la plata. Por defecto vos, que es el caso normal, pero se puede
   // cambiar: anotar a la noche lo que pagó el otro a la mañana es habitual, y
   // si eso queda registrado a tu nombre los totales por persona mienten.
-  const [paidByUserId, setPaidByUserId] = useState(me?.user.id ?? '');
+  const [paidByUserId, setPaidByUserId] = useState(restored?.paidByUserId??me?.user.id??'');
   const miembros = me?.members ?? [];
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accounts, setAccounts] = useState<Omit<Account,'balanceMinor'>[]>([]);
   const [merchants, setMerchants] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [storageError,setStorageError]=useState(false);
+  const hasInput=!!(amount||expense.concept||expense.parts.length||note||merchantName||expense.categoryId);
+  useEffect(()=>{
+    if(kind!=='gasto')return;
+    try {
+      if(hasInput)store.saveManual({operationId,expense,amount,date,accountId,merchantName,eventId,paidByUserId,note});
+      else store.clearManual(operationId);
+      setStorageError(false);
+    }catch {setStorageError(true);}
+  },[kind,hasInput,operationId,expense,amount,date,accountId,merchantName,eventId,paidByUserId,note,store]);
+  function discard(){
+    if(busy)return;
+    if(kind==='gasto') {
+      try {store.clearManual(operationId);} catch {setStorageError(true);return;}
+    }
+    onClose();
+  }
   const amountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    try {
+      const cached=store.catalog();
+      setCategories(cached.categories);
+      setAccounts(cached.accounts);
+    }catch {setStorageError(true);}
     Promise.all([api.categories(), api.accounts(), api.merchants()])
       .then(([cats, accs, mers]) => {
         setCategories(cats);
         setAccounts(accs);
         setMerchants(mers.map((m) => m.name));
         if (accs.length > 0) {
-          if (accs.length===1) setAccountId(accs[0].accountId);
+          if (accs.length===1 && !restored?.accountId) setAccountId(accs[0].accountId);
           const usd = accs.find((a) => a.currency === 'USD');
           if (usd) setToAccountId(usd.accountId);
         }
       })
-      .catch(() => setError('No se pudieron cargar las categorías'));
+      .catch(() => setError('Sin conexión. Podés dejar un borrador de gasto y volver a abrirlo con +.'));
   }, []);
 
   useEffect(() => {
@@ -93,7 +120,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
     setBusy(true);
     try {
       await api.createTransaction({
-        operationId,
+        operationId:kind==='gasto'?operationId:otherIds[kind],expectedUser:me!.user.id,
         type: kind,
         ...(kind==='gasto'?{expense:{...expense,reviewed:expense.reviewed && !!expense.concept.trim()}}:{}),
         amount,
@@ -113,6 +140,9 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
             }
           : {}),
       });
+      if(kind==='gasto') {
+        try {store.clearManual(operationId);} catch {setStorageError(true);}
+      }
       onSaved();
       onClose();
     } catch (err) {
@@ -123,18 +153,30 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={()=>{if(!busy)onClose();}}>
       <div
         className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-slate-100 p-4 dark:bg-slate-950"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
 
+        {kind==='gasto' && hasInput && <div className="mb-2 flex items-center justify-between text-sm">
+          <span>{storageError?'No se pudo guardar el borrador local.':restored?'Borrador recuperado · revisá la fecha':'Borrador guardado en este dispositivo'}</span>
+          <button type="button" className="underline" onClick={discard}>Descartar</button>
+        </div>}
         <div className="mb-4 flex gap-1 rounded-xl bg-slate-200 p-1 dark:bg-slate-800">
           {(['gasto', 'ingreso', 'transferencia'] as Kind[]).map((k) => (
             <button
               key={k}
-              onClick={() => { setKind(k); setCategoryId(null); }}
+              disabled={busy}
+              onClick={() => {
+                if(k===kind)return;
+                const draft=k==='gasto'?store.manual():null;
+                setKind(k);setCategoryId(null);
+                setAmount(draft?.amount??'');setNote(draft?.note??'');setMerchantName(draft?.merchantName??'');
+                setDate(draft?.date??todayISO());setPaidByUserId(draft?.paidByUserId??me!.user.id);
+                setAccountId(draft?.accountId??(accounts.length===1?accounts[0].accountId:''));
+              }}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold capitalize transition ${
                 kind === k
                   ? 'bg-white text-ink shadow-sm dark:bg-slate-700 dark:text-white'
@@ -310,7 +352,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
         )}
 
         <div className="sticky bottom-0 mt-4 flex gap-2 bg-slate-100 py-3 dark:bg-slate-950">
-          <button className="btn-ghost flex-1" onClick={onClose}>Cancelar</button>
+          <button className="btn-ghost flex-1" disabled={busy} onClick={onClose}>{kind==='gasto'&&hasInput?'Dejar pendiente':'Cancelar'}</button>
           <button className="btn-primary flex-[2]" onClick={save} disabled={busy || !amount || !fromAccount}>
             {busy ? 'Guardando…' : kind==='gasto' && (!expense.reviewed || !expense.concept.trim() ||
               (expense.parts.length ? expense.parts : [expense]).some(p=>!p.categoryId || !p.recipient.trim()))

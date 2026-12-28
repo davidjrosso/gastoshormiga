@@ -21,7 +21,7 @@ const source=z.object({
   lines:z.array(z.object({
     date,description:z.string().trim().min(1).max(300),currency:currency.nullable(),amountMinor:minor,
     kind:z.enum(['consumo','reintegro','pago','impuesto','interes','adelanto','percepcion_recuperable','credito_percepcion','desconocido']),
-    holder:name.nullable(),coupon:z.string().max(30).nullable(),
+    holder:name.nullable(),coupon:z.string().min(1).max(30).nullable(),
     installment:z.object({n:z.number().int().positive().max(999),of:z.number().int().positive().max(999)}).strict().nullable(),
     page:z.number().int().positive().nullable(),line:z.number().int().positive().nullable(),
     warning:z.string().trim().min(1).max(300).nullable(),
@@ -100,6 +100,6 @@ export function importExternal(home:string,input:unknown) {
     const label=['JSON',data.issuer,data.brand,data.accountTail && '•••• '+data.accountTail].filter(Boolean).join(' · ');
     const result=createDraft(home,hash,label.slice(0,160),doc);
     if(!result.duplicate)sqlite.prepare('INSERT INTO statement_sources VALUES (?,?)').run(result.record.id,canonical);
-    return result;
+    return {...result,record:{...result.record,sourceJson:result.record.sourceJson??canonical}};
   }).immediate();
 }

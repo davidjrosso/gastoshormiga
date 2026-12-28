@@ -6,20 +6,32 @@ Rige [HORMIGA_IA.md](HORMIGA_IA.md) sobre [PLAN_V0.9.md](PLAN_V0.9.md). Cada ver
 |---|---|
 | 0 | Auditoría y línea base completas. Reutilizar v9. El esquema ya permite jerarquía, revisión y partes. Ensayar restauración aislada antes del piloto. |
 | 1 | Motor mensual y categorías de dos niveles en alpha.1. Inicio, filtros, detalle y carga manual en alpha.2. Pendiente QA de uso real. |
-| 2 | Alpha.3 implementa confirmación idempotente por lote. Alpha.4 interpreta texto localmente y confirma borradores editables. Pendientes favoritos y cola offline por usuario. JSON multibanco versionado con revisión, evidencia, deduplicación y conciliación previa. A01–04 y A11–15. |
-| 3 | Preguntas trazables con herramientas de lectura, proveedor simulado, digest y preferencias persistentes. A05–09. |
-| 4 | Dictado, silencios, check-in y avisos. Consultar canal y consentimiento antes de integraciones. A07–10. |
+| 2 | Alpha.6–9. Borradores locales, favoritos sin importe, confirmación idempotente, recuperación manual y [JSON v1](IMPORTACION_IA.md). Pendiente validar reconexión real y simultaneidad entre dispositivos. |
+| 3 | Alpha.8–9. Consultas mensuales, seguimiento de mes o moneda e informes automáticos dentro de la aplicación. Pendientes proveedor intercambiable y comprensión de períodos más amplios. |
+| 4 | Disponible «Hoy no tuve gastos» y dictado del teclado. Pendientes silencios, postergación y avisos externos. Consultar canal y consentimiento antes de integraciones. |
 | 5 | Comparaciones básicas al tener cobertura suficiente. Luego IPC, Pareto, frecuencia, alias y recurrentes. |
 | 6 | Adjuntos y extracción multimodal con el mismo contrato validado. Consultar costos, proveedor y tratamiento de datos antes de conexión externa. |
 | 7 | Restauración, seguridad, Android/PWA y medición de carga real. A16–17. Consultar corte y despliegue. |
 
-**Compatibilidad**. La migración v10 agrega solo `capture_receipts`. Sustituye la numeración tentativa del plan. No arrancar la rama contra una base anterior sin copia y ruta independiente. El arranque migra automáticamente y el binario v9 rechaza una base v10. Restauración sintética v9 en memoria verificada. El ensayo con una copia privada queda para el corte autorizado.
+**Compatibilidad**. El esquema vigente es v12. v10 agrega `capture_receipts`, v11 agrega `statement_sources` y v12 agrega `assistant_preferences`, `daily_digests` y `daily_checkins`. Sustituye la numeración tentativa del plan. No arrancar la rama contra una base anterior sin copia y ruta independiente. El arranque migra automáticamente y el binario v9 rechaza una base v12. Restauración sintética v9 en memoria verificada. El ensayo con una copia privada queda para el corte autorizado.
 
 ### Probar la carga local
 
 Usar una instalación de prueba aislada con cuentas de demostración. En Inicio escribir «Gasté 35 mil en supermercado en efectivo» o «Ayer pagué 89.450 de supermercado con Visa, y 6 mil en un café en efectivo». Revisar los borradores, elegir cualquier cuenta ambigua, desmarcar compras si corresponde y confirmar. Un destinatario vacío queda por revisar. El dictado depende del teclado. No hay grabación desde la aplicación ni servicio de IA.
 
-La protección de reintentos de texto se aplica por operación. El formulario conserva la clave mientras se mantenga abierto y permite reintentar al perder la respuesta. Al cerrar o recargar la página se pierde el borrador. Verificar Movimientos antes de volver a cargar. El aviso de mensajes repetidos compara el último texto confirmado en el componente. La carga manual tradicional todavía no usa la nueva clave.
+Después de Revisar, cada borrador se guarda por usuario y hogar en el almacenamiento del navegador. Los favoritos guardan concepto, comercio, destinatario, cuenta y categoría. Para usarlos, escribí el monto y tocá el favorito. Verificá los campos y confirmá. No se conserva el importe en la plantilla.
+
+La carga rápida y por texto conserva el lote confirmado con su clave hasta recibir respuesta. Al recuperar conexión con Inicio abierto o volver a entrar, reintenta solo los lotes ya confirmados. El botón + recupera un único borrador manual de gasto y permite reintentar al volver a abrirlo. Las transferencias e ingresos no se guardan como borradores. La disponibilidad offline requiere abrir previamente la aplicación con sesión y catálogo. Los datos locales quedan en ese perfil del navegador, sin cifrado adicional. No usar en equipos compartidos sin perfiles separados. Limpiar el almacenamiento del sitio elimina los pendientes locales.
+
+### Consultas e informes
+
+Abrí Preguntale a Hormiga y probá «¿En qué gasté más este mes?», «Top comercios», «¿Cuánto gasté en categoría Supermercado?» o «Total en USD 2026-10». Usá «¿Y el mes pasado?» o «¿Y en USD?» para cambiar el alcance. Las consultas usan el neto imputado del hogar y nombres exactos. La respuesta abre los filtros correspondientes. La conversación es temporal y se limpia al actualizar los gastos.
+
+El informe está desactivado inicialmente. Al activarlo, el servidor verifica la agenda al arrancar y cada minuto, según hora argentina. Guarda como máximo un informe por usuario y día, separado por moneda. Los últimos siete están disponibles en Inicio. La instantánea corresponde a la hora de ejecución. Si el servidor permanece apagado un día completo, ese día no se reconstruye. No se envían mensajes ni se consulta ningún proveedor externo.
+
+### Verificación alpha.9
+
+160 pruebas server y 7 web, typecheck y compilaciones correctas. En navegador con base ficticia se recuperaron borradores tras recarga, se confirmó un gasto con centavos y se cotejó con la respuesta del asistente. Se comprobó la fuente del JSON en la primera apertura, los saldos separados y el bloqueo previo a confirmar. Las pruebas de agenda usaron fechas simuladas.
 
 QA en navegador local con base temporal y usuario ficticio. Antes de confirmar, neto cero. Después, un gasto de ARS 35.000 en Supermercado, 100 % de participación y apertura del editor desde el detalle. No se midieron tiempos de uso en Android.
 

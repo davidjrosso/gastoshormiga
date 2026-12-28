@@ -37,8 +37,11 @@ function sum(items: Item[]) {
 
 // Los filtros se aplican a las partes. La paginación nunca divide un movimiento.
 export function spending(home:string, query:z.infer<typeof spendingQuery>, today=todayISO()) {
+  return groupSpending(expenseOverview(home,query.period,query.currency,query.basis),query,today);
+}
+
+export function groupSpending(overview:ReturnType<typeof expenseOverview>,query:z.infer<typeof spendingQuery>,today:string) {
   const {period,currency,basis,groupBy,filters,offset} = query;
-  const overview = expenseOverview(home,period,currency,basis);
   const items = overview.items.filter(i => (!query.pending || i.needsReview)
     && filters.every(f=>dimensions[f.field](i)[0]===f.key));
   const groups = new Map<string|null,{name:string; rows:Item[]}>();

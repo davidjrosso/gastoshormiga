@@ -35,6 +35,14 @@ export default function Assistant({onView}:{onView:View}) {
   }
   function ask(question:string) {
     void perform(async()=>{
+      const previous=chat[0]?.question;
+      if(previous && /^¿?y (el mes pasado|este mes|en (usd|ars))\??$/i.test(question.trim())){
+        const change=question.toLowerCase().replace(/[¿?]/g,'').trim().slice(2);
+        const omit=change.startsWith('en ')
+          ? /\b(?:en )?(?:ars|usd|pesos|d[oó]lares)\b/gi
+          : /\b(?:este mes|(?:el )?mes (?:pasado|anterior)|(?:en )?\d{4}-\d{2})\b/gi;
+        question=previous.replace(omit,'').replace(/[¿?]/g,'').trim()+' '+change;
+      }
       const answer=await api.ask(question);
       setChat(old=>[{question,answer},...old].slice(0,5));
       setMessage('');
@@ -60,6 +68,10 @@ export default function Assistant({onView}:{onView:View}) {
       <div className="flex flex-wrap gap-2">
         {examples.map(q=><button key={q} disabled={busy} className="chip bg-slate-100 dark:bg-slate-800" onClick={()=>ask(q)}>{q}</button>)}
       </div>
+      {!!chat.length && <div className="flex flex-wrap gap-2">
+        {['¿Y el mes pasado?',chat[0].answer.query.currency==='ARS'?'¿Y en USD?':'¿Y en ARS?'].map(q=>
+          <button className="text-sm underline" key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}
+      </div>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {chat.map(({question,answer:a},i)=><article key={i} className="space-y-1 rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
         <p className="break-words font-semibold">{question}</p>

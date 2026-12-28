@@ -1,6 +1,10 @@
-import type { Account, Category } from './api';
+import type { Account, Category, ExpenseDetails } from './api';
 import type { Confirmation, Draft } from './capture';
 
+export type ManualDraft = {
+  operationId:string; expense:ExpenseDetails; amount:string; date:string;
+  accountId:string; merchantName:string; eventId:string|null; paidByUserId:string; note:string;
+};
 export type Entry = {id:string; text:string; rows:Draft[]; confirmed?:Confirmation[]};
 type Catalog = {accounts:Omit<Account,'balanceMinor'>[]; categories:Category[]};
 export type Favorite = Pick<Draft,'concept'|'merchant'|'recipient'|'categoryId'|'accountId'>;
@@ -35,6 +39,11 @@ export function draftStore(home:string,user:string,getStorage:()=>Storage) {
         getStorage().setItem(key(entry.id),JSON.stringify({...entry,confirmed:undefined}));
     },
     remove(id:string){getStorage().removeItem(key(id));},
+    manual:()=>read<ManualDraft|null>(prefix+'manual',null),
+    saveManual(d:ManualDraft) {getStorage().setItem(prefix+'manual',JSON.stringify(d));},
+    clearManual(id:string) {
+      if(this.manual()?.operationId===id) getStorage().removeItem(prefix+'manual');
+    },
     catalog:()=>read<Catalog>(prefix+'catalog',{accounts:[],categories:[]}),
     cache(accounts:Account[],categories:Category[]){
       getStorage().setItem(prefix+'catalog',JSON.stringify({
