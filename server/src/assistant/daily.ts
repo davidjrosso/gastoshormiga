@@ -1,3 +1,4 @@
+import {reminder} from './reminder.js';
 import { spending,spendingQuery } from '../analytics/spending.js';
 import { sqlite } from '../db/index.js';
 
@@ -59,7 +60,7 @@ export function dailyStatus(home:string,user:string,now=new Date()) {
     WHERE user_id=? AND household_id=? ORDER BY day DESC LIMIT 7`).all(user,home) as
     {day:string;created_at:number;facts_json:string}[];
   const checked=!!sqlite.prepare('SELECT 1 FROM daily_checkins WHERE user_id=? AND day=?').get(user,day);
-  return {enabled:!!prefs?.enabled,at:prefs?.at_time??'20:30',day,checked,
+  return {...reminder(user,day,clock(now).time,checked),enabled:!!prefs?.enabled,at:prefs?.at_time??'20:30',day,checked,
     reports:rows.map(r=>({day:r.day,createdAt:r.created_at,facts:JSON.parse(r.facts_json) as ReturnType<typeof facts>}))};
 }
 

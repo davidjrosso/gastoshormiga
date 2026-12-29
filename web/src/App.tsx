@@ -106,7 +106,8 @@ export default function App() {
           </div>
 
           <Routes>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<Dashboard key="home"/>} />
+            <Route path="/asistente" element={<Dashboard key="assistant" assistant/>} />
             <Route path="/movimientos" element={<Movimientos />} />
             <Route path="/hormiga" element={<Hormiga />} />
             <Route path="/ahorros" element={<Ahorros />} />

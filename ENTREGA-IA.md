@@ -1,6 +1,10 @@
 # Hormiga IA · Continuidad para desarrollo
 
-Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.11 · SQLite v13. El punto de partida auditado fue c21e4d4. Sin merge a main ni despliegue.
+Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.12 · SQLite v14. El punto de partida auditado fue c21e4d4. Sin merge a main ni despliegue.
+
+## Piloto · segunda entrega
+
+En /asistente hay un intérprete local intercambiable. Probar “Gastos hoy”, “Gastos personales esta semana”, “Comparar el trimestre pasado”, “Gastos del 2026-01-01 al 2026-02-28” y “Gasté 3500 en café”. La propuesta requiere revisión y confirmación explícita. Las comparaciones muestran importes nominales por fecha de imputación. Revisar límites en el backlog antes de evaluar conclusiones.
 
 ## Piloto · primera entrega
 

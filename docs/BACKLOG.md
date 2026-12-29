@@ -4,6 +4,14 @@ Rige [HORMIGA_IA.md](HORMIGA_IA.md) sobre [PLAN_V0.9.md](PLAN_V0.9.md). Cada ver
 
 ## Piloto desde c21e4d4
 
+### Fase 2 · alpha.12 · SQLite v14
+
+- /assistant/interpret valida la salida de un proveedor simulado. Solo admite consulta mensual, intervalo o propuesta del texto original. /assistant/report recalcula desde la sesión. Las consultas mensuales por nombre exacto se mantienen. Períodos actuales hasta hoy, semana desde lunes, mes, trimestre, semestre, anteriores y fechas ISO de hasta 366 días.
+- Neto nominal por moneda, movimientos distintos, días activos, comercios, evolución por rubro y detalle por parte. Personal exige destinatario revisado igual al nombre único del usuario. Hogar exige destinatario revisado Hogar. Todos incluye lo pendiente. El pagador se analiza aparte desde el tablero. Los pagos declarados en documentos confirmados y las cuotas estimadas del mes siguiente a hoy se muestran aparte para el hogar completo.
+- Comparación con los mismos días de duración inmediatamente anteriores. Exige ventanas cerradas, registros, mismas cuentas y vías de carga, verificación del usuario y destinatarios completos al filtrar. El aporte de cada rubro se rastrea a sus movimientos. Señales nominales sobre gastos habituales revisados sin cuotas, agrupados por concepto, categoría, comercio y destinatario. Posible mensualidad con tres compras espaciadas 25 a 35 días. Atípico si supera dos veces la mediana de al menos tres compras previas, solo con cobertura confirmada.
+- Aviso diario optativo en la aplicación mientras se consulta el asistente o inicio. Se silencia al declarar un día sin gastos. Contrato NotificationChannel reservado para adaptadores con consentimiento independiente. La migración agrega assistant_reminders.
+- Pendientes de auditoría y evolución · probar volumen grande, normalizar destinatarios a identificadores estables, integrar IPC en esta vista y ampliar lenguaje libre. La presencia de fuentes por ventana no demuestra integridad de cada resumen. La comparación depende también de la revisión humana. Las proyecciones cubren cuotas identificadas, no deuda total. Sin proveedor externo ni envíos.
+
 ### Fase 1 · alpha.11 · SQLite v13
 
 - Confirmación común en /api/capture/confirm, incluyendo desgloses, evento y nota. La cola conserva el cuerpo hasta recibir éxito o rechazo de validación. Una respuesta incierta conserva la clave. Web Locks coordina editores y envíos entre pestañas que lo soportan. La unicidad final es por operación, usuario y hogar en SQLite. Dos operaciones independientes con el mismo importe pueden ser compras reales.

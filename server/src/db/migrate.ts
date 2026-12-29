@@ -332,6 +332,13 @@ const MIGRATIONS: string[] = [
     last_attempt INTEGER NOT NULL, PRIMARY KEY(user_id,day)
   );
   `,
+  // v14
+  `
+    CREATE TABLE assistant_reminders (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      at_time TEXT NOT NULL
+    );
+  `,
 ];
 
 export function runMigrations(db: BetterSqlite3.Database): { from: number; to: number } {

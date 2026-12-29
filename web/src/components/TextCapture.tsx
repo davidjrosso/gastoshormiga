@@ -7,14 +7,14 @@ import { api, ApiError, type Account, type Category } from '../lib/api';
 import { cents, parseCapture, type Confirmation, type Draft } from '../lib/capture';
 import { money, todayISO } from '../lib/format';
 
-export default function TextCapture() {
+export default function TextCapture({initialText=''}:{initialText?:string}) {
   const {me}=useAuth();
   const {bump}=useRefresh();
   const store=useMemo(()=>draftStore(me!.household.id,me!.user.id,()=>localStorage),[me!.household.id,me!.user.id]);
   const [saved,setSaved]=useState<Entry[]>([]);
   const [online,setOnline]=useState(navigator.onLine);
   const [favorites,setFavorites]=useState<Favorite[]>([]);
-  const [text,setText]=useState('');
+  const [text,setText]=useState(initialText);
   const [accounts,setAccounts]=useState<Omit<Account,'balanceMinor'>[]>([]);
   const [categories,setCategories]=useState<Category[]>([]);
   const [drafts,setDrafts]=useState<Draft[]>([]);

@@ -78,7 +78,17 @@ export interface Answer extends Pick<Amounts,'count'|'totalMinor'> {
   scope:string;warning:string;query:SpendingQuery;
   groups:Array<Amounts & {key:string|null;name:string}>;
 }
+export type PeriodQuery={from:string;to:string;currency:'ARS'|'USD';scope:'personal'|'all'|'home'};
+export type Evidence={id:string;date:string;label:string;amountMinor:number};
+export interface Report {
+  query:PeriodQuery;total:number;count:number;activeDays:number;start:string;end:string;reason:string;
+  missing:number;previous:number|null;payments:number;next:string;commitments:number;
+  merchants:{name:string;total:number;count:number}[];
+  categories:{name:string;total:number;delta:number|null;months:{month:string;total:number}[];current:Evidence[];previous:Evidence[]}[];
+  signals:{label:string;median:number|null;items:Evidence[]}[];
+}
 export interface Daily {
+  remindAt:string|null;notice:{day:string}|null;
   enabled:boolean;at:string;day:string;checked:boolean;
   reports:Array<{day:string;createdAt:number;facts:Array<{
     currency:'ARS'|'USD';today:Amounts;pending:Amounts;count:number;totalMinor:number;
@@ -341,6 +351,9 @@ export const api = {
     del<{ accion: 'archivada' | 'borrada' }>(`/categories/${id}`),
 
   expenseOptions: () => get<{concepts:{concept:string;categoryId:string|null}[];recipients:string[]}>('/analytics/expense-options'),
+  interpret:(message:string)=>post<{tool:'monthly'|'draft'}|{tool:'period';query:PeriodQuery}>('/assistant/interpret',{message}),
+  report:(query:PeriodQuery,verified=false)=>post<Report>('/assistant/report',{query,verified}),
+  reminder:(at:string|null)=>post<Daily>('/assistant/reminder',{at}),
   ask:(message:string)=>post<Answer>('/assistant/ask',{message}),
   daily:()=>get<Daily>('/assistant/daily'),
   setDaily:(enabled:boolean,at:string)=>post<Daily>('/assistant/daily',{enabled,at}),

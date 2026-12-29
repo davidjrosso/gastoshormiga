@@ -1,13 +1,18 @@
 import {useEffect,useState} from 'react';
-import {api,type Answer,type Daily,type SpendingQuery} from '../lib/api';
+import PeriodAnswer from './PeriodAnswer';
+import TextCapture from './TextCapture';
+import {api,type Report,type Answer,type Daily,type SpendingQuery} from '../lib/api';
 import {money} from '../lib/format';
 import {useRefresh} from '../App';
 
-const examples=['¿En qué gasté más este mes?', 'Top comercios', 'Gastos por revisar', 'Total en USD el mes pasado'];
+const examples=['Gastos hoy','Gastos personales esta semana','Comparar el trimestre pasado','Recurrentes este semestre','¿En qué gasté más este mes?', 'Top comercios', 'Gastos por revisar', 'Total en USD el mes pasado'];
 type View=(query:SpendingQuery,names:string[])=>void;
 
-export default function Assistant({onView}:{onView:View}) {
-  const [open,setOpen]=useState(false);
+export default function Assistant({onView,onOpen,expanded=false}:{onView:View;onOpen:(id:string)=>void;expanded?:boolean}) {
+  const [open,setOpen]=useState(expanded);
+  const [report,setReport]=useState<Report>();
+  const [proposal,setProposal]=useState('');
+  const [remind,setRemind]=useState('');
   const [message,setMessage]=useState('');
   const [chat,setChat]=useState<Array<{question:string;answer:Answer}>>([]);
   const [daily,setDaily]=useState<Daily>();
@@ -15,14 +20,14 @@ export default function Assistant({onView}:{onView:View}) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const {token}=useRefresh();
-  useEffect(()=>{setChat([]);},[token]);
+  useEffect(()=>{setChat([]);setReport(undefined);},[token]);
   useEffect(()=>{
     let active=true;
     const load=()=>api.daily().then(d=>{
-      if(active){setDaily(d);setAt(value=>value||d.at);}
+      if(active){setDaily(d);setRemind(v=>v||d.remindAt||'21:00');setAt(value=>value||d.at);}
     }).catch(()=>{if(active && open)setError('No se pudieron actualizar los informes.');});
     void load();
-    const timer=open?window.setInterval(load,60000):undefined;
+    const timer=window.setInterval(load,60000);
     return ()=>{active=false;window.clearInterval(timer);};
   },[open]);
 
@@ -35,7 +40,7 @@ export default function Assistant({onView}:{onView:View}) {
   }
   function ask(question:string) {
     void perform(async()=>{
-      const previous=chat[0]?.question;
+      const previous=!report&&chat[0]?.question;
       if(previous && /^¿?y (el mes pasado|este mes|en (usd|ars))\??$/i.test(question.trim())){
         const change=question.toLowerCase().replace(/[¿?]/g,'').trim().slice(2);
         const omit=change.startsWith('en ')
@@ -43,7 +48,16 @@ export default function Assistant({onView}:{onView:View}) {
           : /\b(?:este mes|(?:el )?mes (?:pasado|anterior)|(?:en )?\d{4}-\d{2})\b/gi;
         question=previous.replace(omit,'').replace(/[¿?]/g,'').trim()+' '+change;
       }
+      const action=await api.interpret(question);
+      if(action.tool==='draft'){
+        if(proposal)throw Error('Terminá de revisar la propuesta anterior.');
+        setProposal(question);setMessage('');return;
+      }
+      if(action.tool==='period'){
+        setReport(await api.report(action.query));setMessage('');return;
+      }
       const answer=await api.ask(question);
+      setReport(undefined);
       setChat(old=>[{question,answer},...old].slice(0,5));
       setMessage('');
     });
@@ -58,8 +72,9 @@ export default function Assistant({onView}:{onView:View}) {
       <strong>Preguntale a Hormiga</strong>
       <span className="text-xs">{ready?'Informe disponible': 'Consultas e informes'} {open?'▴':'▾'}</span>
     </button>
+    {daily?.notice && <p role="status" className="mt-2 text-sm">Recordatorio · Revisá si cargaste todos los gastos de hoy.</p>}
     {open && <div className="mt-3 space-y-3">
-      <p className="text-sm">Consultá los gastos del hogar por mes, moneda o nombre exacto. Usá AAAA-MM para otro mes. Por defecto, mes actual y ARS.</p>
+      <p className="text-sm">Probá “Gastos del 2026-01-01 al 2026-01-15”, un nombre exacto por mes o “Gasté 3500 en café”. Por defecto, todos los destinatarios en ARS.</p>
       <form onSubmit={e=>{e.preventDefault();ask(message);}} className="flex gap-2">
         <input className="input min-w-0" maxLength={240} value={message} aria-label="Consulta de gastos"
           placeholder="¿Cuánto gasté en farmacia?" onChange={e=>setMessage(e.target.value)}/>
@@ -68,7 +83,11 @@ export default function Assistant({onView}:{onView:View}) {
       <div className="flex flex-wrap gap-2">
         {examples.map(q=><button key={q} disabled={busy} className="chip bg-slate-100 dark:bg-slate-800" onClick={()=>ask(q)}>{q}</button>)}
       </div>
-      {!!chat.length && <div className="flex flex-wrap gap-2">
+      {proposal&&<div><p>Propuesta para revisar</p><TextCapture initialText={proposal}/>
+        <button className="underline" onClick={()=>setProposal('')}>Cerrar propuesta</button></div>}
+      {report&&<PeriodAnswer key={JSON.stringify(report.query)} data={report} busy={busy} open={onOpen}
+        verify={()=>void perform(async()=>setReport(await api.report(report.query,true)))}/>}
+      {!report && !!chat.length && <div className="flex flex-wrap gap-2">
         {['¿Y el mes pasado?',chat[0].answer.query.currency==='ARS'?'¿Y en USD?':'¿Y en ARS?'].map(q=>
           <button className="text-sm underline" key={q} disabled={busy} onClick={()=>ask(q)}>{q}</button>)}
       </div>}
@@ -85,6 +104,13 @@ export default function Assistant({onView}:{onView:View}) {
         <p className="text-xs">{a.warning}</p>
       </article>)}
       {daily && <div className="space-y-3 border-t pt-3">
+        <h3 className="font-bold">Recordatorio de revisión</h3>
+        <p className="text-sm">Dentro de Hormiga · {daily.remindAt??'Desactivado'} · Buenos Aires</p>
+        <div className="flex flex-wrap gap-2">
+          <input type="time" className="input w-auto" aria-label="Hora del recordatorio" value={remind} onChange={e=>setRemind(e.target.value)}/>
+          <button className="underline" disabled={busy||!remind} onClick={()=>void perform(async()=>setDaily(await api.reminder(remind)))}>Guardar aviso</button>
+          {daily.remindAt&&<button disabled={busy} onClick={()=>void perform(async()=>setDaily(await api.reminder(null)))}>Quitar aviso</button>}
+        </div>
         <h3 className="font-bold">Informe diario</h3>
         <p className="text-sm">{daily.enabled?'Activo a las '+daily.at:'Desactivado'} · Buenos Aires · Solo dentro de Hormiga</p>
         <div className="flex flex-wrap items-center gap-2">

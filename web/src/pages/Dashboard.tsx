@@ -17,7 +17,7 @@ const initial = (): SpendingQuery => ({
   filters:[], pending:false, offset:0,
 });
 
-export default function Dashboard() {
+export default function Dashboard({assistant=false}:{assistant?:boolean}) {
   const [query,setQuery] = useState(initial);
   const [trail,setTrail] = useState<string[]>([]);
   const [all,setAll] = useState(false);
@@ -76,8 +76,8 @@ export default function Dashboard() {
   }
 
   return <div className="space-y-3 p-3 pb-24">
-    <TextCapture />
-    <Assistant onView={(next,names)=>{setTrail(names);setAll(false);setQuery(next);}}/>
+    {!assistant&&<TextCapture />}
+    <Assistant expanded={assistant} onOpen={open} onView={(next,names)=>{setTrail(names);setAll(false);setQuery(next);}}/>
     <header className="flex items-center justify-between">
       <button className="btn-ghost" aria-label="Mes anterior" onClick={()=>reset({period:shiftPeriod(period,1)})}>‹</button>
       <h1 className="text-lg font-bold capitalize">{periodLabel(period)}</h1>

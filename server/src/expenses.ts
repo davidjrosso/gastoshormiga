@@ -98,7 +98,7 @@ export function expenseOptions(household: string) {
 
 export function expenseOverview(household: string, period: string, currency: 'ARS' | 'USD', basis: 'booked' | 'consumed') {
   const { start, end } = periodRange(period);
-  const rows = sqlite.prepare(`SELECT t.id,t.date,t.amount_minor AS amountMinor,t.category_id AS categoryId,
+  const rows = sqlite.prepare(`SELECT t.id,t.account_id AS accountId,t.date,t.amount_minor AS amountMinor,t.category_id AS categoryId,
     c.name AS categoryName,m.name AS merchantName,t.paid_by_user_id AS paidByUserId,u.display_name AS paidByName,
     m.id AS merchantId,d.data_json,t.recurring_rule_id AS fixedId,
     l.line_id,l.statement_id AS statementId,${habitualExpenseSql} AS habitual
@@ -110,7 +110,7 @@ export function expenseOverview(household: string, period: string, currency: 'AR
     WHERE t.household_id=? AND t.type='gasto' AND t.currency=?
     AND ${basis==='booked'?'t.date BETWEEN ? AND ?':'(t.date BETWEEN ? AND ? OR l.transaction_id IS NOT NULL)'}
     ORDER BY t.date DESC,t.id`).all(household, currency,start,end) as {
-      id: string; date: string; amountMinor: number; categoryId: string | null; categoryName: string | null;
+      id: string; accountId:string; date: string; amountMinor: number; categoryId: string | null; categoryName: string | null;
       merchantName: string | null; paidByUserId: string | null; paidByName: string | null;
       line_id: string | null; statementId: string | null; merchantId: string | null; fixedId: string | null; data_json: string | null; habitual: number;
     }[];
@@ -144,7 +144,7 @@ export function expenseOverview(household: string, period: string, currency: 'AR
       const root = parent ?? category;
       return { rootId: root?.id ?? null, rootName: root?.name ?? 'Sin categoría',
       childId: parent ? category!.id : null, merchantId:t.merchantId, merchantName:t.merchantName,
-      paidById:t.paidByUserId, fixedId:t.fixedId, movementMinor:t.amountMinor,
+      accountId:t.accountId, paidById:t.paidByUserId, fixedId:t.fixedId, movementMinor:t.amountMinor,
       conceptKey:p.concept ? normalizeMerchantName(p.concept) || p.concept : null,
       recipientKey:p.recipient ? normalizeMerchantName(p.recipient) || p.recipient : null,
       transactionId: t.id, date, bookedDate: t.date, purchaseDate: line?.date ?? t.date,

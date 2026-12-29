@@ -1,0 +1,39 @@
+import type {Evidence,Report} from '../lib/api';
+import {money} from '../lib/format';
+
+export default function PeriodAnswer({data:r,verify,open,busy}:{
+  data:Report;verify:()=>void;open:(id:string)=>void;busy:boolean;
+}){
+  const {from,to,currency,scope}=r.query;
+  const amount=(n:number)=>money(n,currency);
+  const details=(rows:Evidence[])=>rows.map((item,i)=>
+    <button type="button" className="block w-full border-t py-2 text-left underline" key={i} onClick={()=>open(item.id)}>
+      {item.date} · {item.label} · {amount(item.amountMinor)}
+    </button>);
+  return <article className="space-y-2 break-words rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
+    <p>{from} a {to} · {currency} · {{all:'Todos',personal:'Destinatario con tu nombre',home:'Destinatario Hogar'}[scope]}</p>
+    <strong className="text-xl">{amount(r.total)}</strong>
+    <p>{r.count} movimientos en {r.activeDays} días con registros · Neto imputado nominal</p>
+    <p>Referencia del {r.start} al {r.end}</p>
+    {r.previous===null?<><p>{r.reason}</p>
+      {r.reason.startsWith('Verificá')&&<button className="btn-primary" disabled={busy} onClick={verify}>Verifiqué que ambos períodos están completos · Comparar</button>}
+    </>:<p>Anterior {amount(r.previous)} · Diferencia {amount(r.total-r.previous)}. Rubros ordenados por aporte al cambio, sin ajuste por inflación.</p>}
+    {!!r.missing&&<p>En ambas ventanas hay {r.missing} movimientos con partes sin destinatario verificado. Esas partes solo integran «Todos».</p>}
+    {r.categories.map((g,i)=><details key={i}>
+      <summary className="cursor-pointer py-1 font-semibold">{g.name} · {amount(g.total)} {g.delta!==null&&' · Cambio '+amount(g.delta)}</summary>
+      {g.months.map(m=><p key={m.month}>{m.month} · {amount(m.total)}</p>)}
+      {details(g.current)}
+      {!!g.previous.length&&<details><summary>Referencia</summary>{details(g.previous)}</details>}
+    </details>)}
+    <details><summary className="cursor-pointer py-1">Ranking de comercios y frecuencia</summary>
+      {r.merchants.map((g,i)=><p key={i}>{g.name} · {g.count} mov. · {amount(g.total)}</p>)}
+    </details>
+    {r.signals.map((s,i)=><details key={i}>
+      <summary>{s.label} · {s.items[0].label} {s.median!==null&&' · Mediana '+amount(s.median)}</summary>
+      {details(s.items)}
+    </details>)}
+    <p className="border-t pt-2">Fuera del total · Hogar completo</p>
+    <p>Pagos en resúmenes confirmados del intervalo · {amount(r.payments)}</p>
+    <p>Cuotas proyectadas para {r.next} · {amount(r.commitments)}</p>
+  </article>;
+}
