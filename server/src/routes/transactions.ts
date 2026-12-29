@@ -136,6 +136,8 @@ transactionRoutes.post('/', async (c) => {
   const hash=createHash('sha256').update(JSON.stringify(d)).digest('hex');
   const row = sqlite.transaction(() => {
   if(op){
+    if(sqlite.prepare('SELECT 1 FROM capture_receipts WHERE household_id=? AND user_id=? AND operation_id=?')
+      .get(user.householdId,user.id,d.operationId))return null;
     const receipt=sqlite.prepare('SELECT request_hash,result_json FROM capture_receipts WHERE household_id=? AND user_id=? AND operation_id=?')
       .get(user.householdId,user.id,op) as {request_hash:string;result_json:string}|undefined;
     if(receipt){

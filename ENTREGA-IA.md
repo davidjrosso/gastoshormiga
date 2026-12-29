@@ -1,6 +1,18 @@
 # Hormiga IA · Continuidad para desarrollo
 
-Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.12 · SQLite v14. El punto de partida auditado fue c21e4d4. Sin merge a main ni despliegue.
+Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.13 · SQLite v14. El punto de partida auditado fue c21e4d4. Sin merge a main ni despliegue.
+
+## Piloto · tercera entrega
+
+Auditar el intervalo desde c21e4d4 hasta la punta de docs/plan-v0.9. La primera entrega b6e6722 incorpora SQLite v13. La segunda a3dc01d incorpora SQLite v14. Alpha.13 conserva ese esquema. Revisar [cómo reproducir el piloto](docs/PILOTO.md) y [el backlog vigente](docs/BACKLOG.md). Las secciones de archivo describen cortes anteriores.
+
+Validación final con Node 22.23.2 · 169 pruebas de servidor y 8 de web aprobadas, comprobación de tipos y compilación de ambos proyectos con APP_BASE=hormiga. El ensayo móvil se detalla en PILOTO.md. Después del ensayo se ajustaron mensajes, el control de texto al usar favoritos y el tratamiento de preguntas sobre pendientes. Repetir estos casos en el próximo ensayo.
+
+Enfoque de revisión sugerido
+
+- Idempotencia entre /transactions y /capture/confirm al actualizar pestañas antiguas. Un conflicto de recibo requiere revisar Movimientos. No generar una clave nueva automáticamente.
+- Vinculación explícita, conservación de fecha y cotización originales, pagos y proyecciones separados del gasto. Comparaciones por días equivalentes y supresión cuando cambian las fuentes.
+- Piloto con datos ficticios, autenticación normal, recordatorios internos y asistente simulado. Android físico y la medición de cinco segundos siguen abiertos. No hay autorización para producción.
 
 ## Piloto · segunda entrega
 

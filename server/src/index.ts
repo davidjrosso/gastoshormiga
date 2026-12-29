@@ -20,6 +20,7 @@ import { eventRoutes } from './routes/events.js';
 import { mlAccounts, shoppingRoutes } from './routes/shopping.js';
 import { createMlCallbackRoutes } from './routes/ml.js';
 
+const pilot = process.env.HORMIGA_PILOT==='1';
 const PORT = Number(process.env.PORT ?? 3001);
 const isProd = process.env.NODE_ENV === 'production';
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;
@@ -29,7 +30,7 @@ const app = new Hono<AppEnv>();
 // En desarrollo el front corre en Vite (5173) y la API acá (3001), así que
 // son orígenes distintos y hacen falta CORS con credenciales para la cookie.
 // En producción el mismo proceso sirve las dos cosas y esto sobra.
-if (!isProd) {
+if (!isProd && !pilot) {
   app.use(
     '/api/*',
     cors({
@@ -65,7 +66,7 @@ app.onError((err, c) => {
 
 const WEB_DIST = resolve(process.cwd(), '..', 'web', 'dist');
 
-if (isProd && existsSync(WEB_DIST)) {
+if ((isProd || pilot) && existsSync(WEB_DIST)) {
   // Sirve cualquier archivo que exista en web/dist, sin enumerarlos.
   //
   // Enumerarlos a mano (assets, icons, sw.js, manifest...) parece más
@@ -89,7 +90,7 @@ if (isProd && existsSync(WEB_DIST)) {
 }
 
 purgeExpiredSessions();
-startRateScheduler();
+if (!pilot) startRateScheduler();
 startDaily();
 
 // Por defecto solo escucha en loopback: en el VPS quien habla con internet es
@@ -98,8 +99,16 @@ startDaily();
 // sin TLS. Se puede abrir con HOST=0.0.0.0 si algún día hace falta.
 const HOST = process.env.HOST ?? '127.0.0.1';
 
-serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (info) => {
-  console.log(`\n  hormiga · servidor en http://${HOST}:${info.port}`);
+function pilotFetch(request:Request){
+  const url=new URL(request.url);
+  if(url.hostname!==HOST || !url.pathname.startsWith('/hormiga/') ||
+    (request.headers.has('origin') && request.headers.get('origin')!==url.origin))
+    return new Response('Fuera del piloto',{status:403});
+  url.pathname=url.pathname.slice('/hormiga'.length);
+  return app.fetch(new Request(url,request));
+}
+serve({ fetch: pilot ? pilotFetch : app.fetch, port: PORT, hostname: HOST }, (info) => {
+  console.log(`\n  hormiga · servidor en http://${HOST}:${info.port}${pilot?'/hormiga/':''}`);
   console.log(`  base de datos: ${DB_PATH}`);
-  if (!isProd) console.log(`  front en desarrollo: http://localhost:5173\n`);
+  if (!isProd && !pilot) console.log(`  front en desarrollo: http://localhost:5173\n`);
 });

@@ -104,6 +104,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
   }
   function quick(f?:Favorite) {
     if(!me) return;
+    if(text.trim()&&!cents(text)){setError('Para usar carga rápida escribí solo el monto. Para una descripción, tocá Revisar.');return;}
     const entry:Entry={id:crypto.randomUUID(),text:'',rows:[{
       amount:cents(text)?text:'',date:todayISO(),concept:'',merchant:'',recipient:'',
       accountId:'',paidByUserId:me.user.id,categoryId:null,currency:'',method:'',selected:true,...f,
@@ -156,6 +157,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
       setLast(text.trim());setText('');setDrafts([]);setUncertain(false);
       bump();
     } catch(e) {
+      if(e instanceof ApiError && e.status===409){setError(e.message);return;}
       if(e instanceof ApiError && e.status===400) {
         try {setSaved(store.list());setUncertain(false);setError(e.message);}
         catch {setError(storageError);}
@@ -168,13 +170,15 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
     } finally {setBusy(false);}
   }
 
+  const single=drafts.length===1&&drafts[0].selected?drafts[0]:null;
+  const account=accounts.find(a=>a.accountId===single?.accountId);
   return <section className="card space-y-2">
     {!online && <p role="status" className="text-sm">Sin conexión · borradores en este dispositivo</p>}
     {!drafts.length && saved.map(entry=><button key={entry.id} className="block w-full rounded-xl bg-amber-100 p-2 text-left text-sm text-amber-950" onClick={()=>resume(entry)}>
       {entry.confirmed?'Pendiente de sincronizar':'Continuar borrador'} · {entry.rows[0]?.concept||entry.text||'Sin concepto'} · {entry.rows[0]?.date}
     </button>)}
     {!drafts.length ? <form className="flex gap-2" onSubmit={e=>{e.preventDefault();void prepare();}}>
-      <input className="input min-w-0" aria-label="Describí un gasto" placeholder="Gasté 35 mil en nafta…"
+      <input className="input min-w-0" aria-label="Describí un gasto" placeholder={favorites.length?'Monto o descripción…':'Gasté 35 mil en nafta…'}
         maxLength={800} value={text} disabled={busy} onChange={e=>setText(e.target.value)}/>
       <button className="btn-primary" disabled={busy || !text.trim()}>Revisar</button>
     </form> : <>
@@ -182,6 +186,10 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
       <h2 className="font-bold">Revisá antes de guardar</h2>
       <p className="break-words text-sm">{text}</p>
       <p className="text-xs">{uncertain?'Confirmación pendiente. Reintentá al recuperar conexión.':'Borrador local · solo se registra al confirmar.'}</p>
+      {single && account && (account.currency==='ARS'||account.currency==='USD') && !!cents(single.amount) && !text && !uncertain && <button
+        className="btn-primary w-full break-words" disabled={!owns||busy} onClick={save}>
+        Confirmar {money(cents(single.amount),account.currency)} · {single.concept||'Gasto'} · {account.name}
+      </button>}
       {drafts.map((d,i)=><fieldset key={i} disabled={!owns||busy||uncertain} className="space-y-2 border-t pt-2">
         <label className="flex items-center gap-2 font-medium">
           <input type="checkbox" checked={d.selected} onChange={e=>update(i,{selected:e.target.checked})}/>
@@ -230,7 +238,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
     </>}
     {!drafts.length && <div className="flex flex-wrap gap-2">
       <button className="chip bg-slate-100 dark:bg-slate-800" onClick={()=>quick()}>Carga rápida</button>
-      {favorites.map((f,i)=><span key={i} className="chip bg-amber-100 text-amber-950">
+      {favorites.map((f,i)=><span key={i} className="chip bg-amber-100 text-amber-950 min-h-11">
         <button onClick={()=>quick(f)}>★ {f.concept} {f.merchant}</button>
         <button className="ml-2" aria-label={'Quitar favorito '+f.concept} onClick={()=>{
           try {store.favoritesSet(favorites.filter((_,j)=>i!==j));setFavorites(store.favorites());}catch{setError(storageError);}

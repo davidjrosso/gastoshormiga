@@ -24,13 +24,8 @@ async function reconcile<T>(send:(choices:unknown[])=>Promise<T>){
     catch(e){
       if(!(e instanceof MatchRequest))throw e;
       const m=e.match;
-      const list=m.options.map((o,i)=>(i+1)+'. '+o.date+' · '+o.label+(o.allowed?'':' (otro pagador)')).join('\n');
-      const answer=window.prompt(m.date+' · '+m.bank+' · '+m.holder+' · '+money(m.amount,m.currency)+
-        '\n¿Ya lo cargaste? Escribí el número para vincular y pasar la imputación al cierre '+m.close+
-        '. Se conserva el detalle manual.\n'+list+'\n0 = otra compra, conservar ambas. Cancelar = no confirmar.');
-      if(answer===null || !/^\d+$/.test(answer.trim()))throw Error('Conciliación cancelada. No se incorporaron gastos.');
-      const index=Number(answer);
-      if(index && !m.options[index-1]?.allowed)throw Error('Selección inválida o pagador distinto.');
+      const index=await chooseMatch(m);
+      if(index===null)throw Error('Conciliación cancelada. No se incorporaron gastos.');
       choices.push({key:m.key,token:m.token,transactionId:index?m.options[index-1].id:null});
     }
   }
@@ -89,3 +84,33 @@ export const money = (minor: number, currency = 'ARS') =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency, minimumFractionDigits: 2 }).format(
     minor / 100,
   );
+
+function chooseMatch(m:Match):Promise<number|null>{
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.className='m-auto w-11/12 max-w-md rounded-2xl p-5 dark:bg-slate-900 dark:text-white backdrop:bg-black/50';
+    dialog.setAttribute('aria-label','Conciliar compra');
+    const title=document.createElement('h2');
+    title.className='font-bold break-words';
+    title.textContent=m.date+' · '+m.bank+' · '+m.holder+' · '+money(m.amount,m.currency);
+    const help=document.createElement('p');
+    help.className='py-3 text-sm';
+    help.textContent='¿Ya lo cargaste? Vincular conserva el detalle manual y pasa la imputación al cierre '+m.close+'.';
+    dialog.append(title,help);
+    function option(text:string,value:string,disabled=false){
+      const button=document.createElement('button');
+      button.className='w-full rounded-xl border p-3 my-1 text-left break-words disabled:opacity-50';
+      button.textContent=text;
+      button.disabled=disabled;
+      button.onclick=()=>dialog.close(value);
+      dialog.append(button);
+      return button;
+    }
+    m.options.forEach((o,i)=>option((o.allowed?'Vincular · ':'Otro pagador · ')+o.date+' · '+o.label,String(i+1),!o.allowed));
+    option('Es otra compra · Conservar ambas','0');
+    option('Cancelar importación','').autofocus=true;
+    dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue===''?null:Number(dialog.returnValue));};
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}

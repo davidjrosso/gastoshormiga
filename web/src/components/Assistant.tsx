@@ -51,7 +51,7 @@ export default function Assistant({onView,onOpen,expanded=false}:{onView:View;on
       const action=await api.interpret(question);
       if(action.tool==='draft'){
         if(proposal)throw Error('Terminá de revisar la propuesta anterior.');
-        setProposal(question);setMessage('');return;
+        setProposal(question.replace(/^(anot[aá]|carg[aá]|compr[eé]|registr[aá]) /i,'Gasté '));setMessage('');return;
       }
       if(action.tool==='period'){
         setReport(await api.report(action.query));setMessage('');return;
@@ -77,7 +77,7 @@ export default function Assistant({onView,onOpen,expanded=false}:{onView:View;on
       <p className="text-sm">Probá “Gastos del 2026-01-01 al 2026-01-15”, un nombre exacto por mes o “Gasté 3500 en café”. Por defecto, todos los destinatarios en ARS.</p>
       <form onSubmit={e=>{e.preventDefault();ask(message);}} className="flex gap-2">
         <input className="input min-w-0" maxLength={240} value={message} aria-label="Consulta de gastos"
-          placeholder="¿Cuánto gasté en farmacia?" onChange={e=>setMessage(e.target.value)}/>
+          placeholder="¿Cuánto gasté hoy?" onChange={e=>setMessage(e.target.value)}/>
         <button className="btn-primary" disabled={busy||!message.trim()}>Preguntar</button>
       </form>
       <div className="flex flex-wrap gap-2">

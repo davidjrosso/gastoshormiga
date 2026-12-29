@@ -46,6 +46,9 @@ captureRoutes.post('/confirm',async c=>{
         {request_hash:string;result_json:string}|undefined;
       if (receipt) return receipt.request_hash===hash ? JSON.parse(receipt.result_json) : null;
 
+      // An older tab can still submit the same UUID through /transactions.
+      if(sqlite.prepare('SELECT 1 FROM capture_receipts WHERE household_id=? AND user_id=? AND operation_id=?')
+        .get(home,user,'manual:'+operationId))return null;
       const ids:string[]=[];
       const totals={ARS:0,USD:0};
       const rateType=householdRateType(home);

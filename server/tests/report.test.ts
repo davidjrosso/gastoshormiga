@@ -54,3 +54,17 @@ test('Recordatorio local voluntario y herramientas limitadas a la sesión',async
   sqlite.prepare('INSERT INTO daily_checkins VALUES (?,?)').run(f.userId,'2026-10-01');
   assert.equal(status('00:01').notice,null);
 });
+
+test('Distintas cuentas o ventanas abiertas impiden atribuir aumentos',()=>{
+  const f=makeHousehold();
+  addTx(f,{date:'2026-08-11',amountMinor:100});
+  const id=addTx(f,{date:'2026-08-12',amountMinor:200});
+  const q=periodQuery.parse({from:'2026-08-12',to:'2026-08-12',currency:'ARS',scope:'all'});
+  const run=()=>report(f.householdId,'Uno',q,'2026-08-13',true);
+  assert.equal(run().previous,100);
+  sqlite.prepare("INSERT INTO accounts (id,household_id,name,type,currency) VALUES (?,?,'Caja 2','efectivo','ARS')").run(id,f.householdId);
+  sqlite.prepare('UPDATE transactions SET account_id=? WHERE id=?').run(id,id);
+  assert.equal(run().previous,null);
+  assert.equal(run().categories[0].delta,null);
+  assert.throws(()=>report(f.householdId,'Uno',q,'2026-08-11',true));
+});

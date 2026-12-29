@@ -16,7 +16,7 @@ function setup() {
   const send=(drafts:object[],operationId=operation)=>captureRoutes.request('/confirm',
     {method:'POST',headers,body:JSON.stringify({operationId,drafts})});
   const report=()=>expenseOverview(f.householdId,'2026-02','ARS','booked');
-  return {send,draft,report};
+  return {send,draft,report,f,operation};
 }
 test('A03 reintento concurrente devuelve los mismos IDs y otra operación admite gastos iguales',async()=>{
   const {send,draft,report}=setup();
@@ -73,4 +73,12 @@ test('mismo hogar, sesión distinta y reenvío de un desglose congelado',async()
   assert.equal((await send(f.userId,'distinto')).status,409);
   const report=expenseOverview(f.householdId,'2026-02','ARS','booked');
   assert.equal(report.count,1);assert.equal(report.totalMinor,300);assert.equal(report.items.length,2);
+});
+
+test('Un recibo manual de la versión anterior bloquea otra alta con el mismo identificador',async()=>{
+  const {f,operation,send,draft,report}=setup();
+  sqlite.prepare('INSERT INTO capture_receipts VALUES (?,?,?,?,?,?)')
+    .run(f.householdId,f.userId,'manual:'+operation,'legacy','{}',Date.now());
+  assert.equal((await send([draft])).status,409);
+  assert.equal(report().count,0);
 });

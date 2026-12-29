@@ -4,6 +4,13 @@ Rige [HORMIGA_IA.md](HORMIGA_IA.md) sobre [PLAN_V0.9.md](PLAN_V0.9.md). Cada ver
 
 ## Piloto desde c21e4d4
 
+### Fase 3 · alpha.13 · SQLite v14
+
+- Navegación móvil con Análisis, Movimientos, Asistente, Tarjetas y Más. Fijos, Compras y Hormiga siguen disponibles desde Más. El botón flotante de producto aparece en Compras. Favoritos con importe escrito, revisión de cuenta y confirmación superior. La conciliación usa un diálogo con botones.
+- Bloqueo cruzado de recibos entre pestañas de versiones anteriores y nuevas. Un conflicto exige revisión manual. Los navegadores sin Web Locks mantienen la unicidad del identificador en el servidor pero no la exclusión de edición local.
+- Lanzador independiente npm run pilot y [procedimiento reproducible](PILOTO.md). E2E en navegador de 390 × 844 con hogar nuevo, favorito, dos compras, consulta, detalle y propuesta sin alta. Segunda pestaña bloqueada hasta liberar el borrador.
+- Pendiente · certificar tiempo en Android físico, dictado, PWA, cortes reales de red, recuperación con navegador cerrado, conciliación táctil y varias pestañas sin Web Locks. Probar la actualización sobre una copia autorizada antes de considerar producción.
+
 ### Fase 2 · alpha.12 · SQLite v14
 
 - /assistant/interpret valida la salida de un proveedor simulado. Solo admite consulta mensual, intervalo o propuesta del texto original. /assistant/report recalcula desde la sesión. Las consultas mensuales por nombre exacto se mantienen. Períodos actuales hasta hoy, semana desde lunes, mes, trimestre, semestre, anteriores y fechas ISO de hasta 366 días.
@@ -15,7 +22,7 @@ Rige [HORMIGA_IA.md](HORMIGA_IA.md) sobre [PLAN_V0.9.md](PLAN_V0.9.md). Cada ver
 ### Fase 1 · alpha.11 · SQLite v13
 
 - Confirmación común en /api/capture/confirm, incluyendo desgloses, evento y nota. La cola conserva el cuerpo hasta recibir éxito o rechazo de validación. Una respuesta incierta conserva la clave. Web Locks coordina editores y envíos entre pestañas que lo soportan. La unicidad final es por operación, usuario y hogar en SQLite. Dos operaciones independientes con el mismo importe pueden ser compras reales.
-- Revisión al incorporar tarjetas. Se proponen gastos sin vincular de la misma cuenta, moneda e importe en la fecha de cierre o a tres días de la compra. Elegí el candidato para conservar su ID y detalle e imputarlo al cierre, o 0 para mantener ambos. Se conserva la fecha y cotización anterior en card_manual_matches. Se rechaza un pagador diferente. No se fusionan automáticamente compras ni se buscan importes aproximados.
+- Revisión al incorporar tarjetas. Se proponen gastos sin vincular de la misma cuenta, moneda e importe en la fecha de cierre o a tres días de la compra. Elegí el candidato para conservar su ID y detalle e imputarlo al cierre, o conservar ambas compras. Se conserva la fecha y cotización anterior en card_manual_matches. Se rechaza un pagador diferente. No se fusionan automáticamente compras ni se buscan importes aproximados.
 - El cursor persistente next_day se actualiza en la transacción del informe. Se recuperan hasta siete fechas por usuario en cada pasada, con conteo de intentos. El informe recuperado utiliza el registro disponible al recalcularlo. La recuperación comienza al habilitar la preferencia o migrar a v13.
 - Pruebas sintéticas de Visa y Mastercard, discrepancias de descripción, reversos, impuestos, intereses, cuotas, pagos, reinicios y dos sesiones. Pendiente validación Android real, con varias pestañas y cortes de red.
 

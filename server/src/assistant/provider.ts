@@ -30,7 +30,7 @@ export const simulated:Provider={
     if((!period || period[0].includes('mes')) && !/\b(recurrentes|atipicos|evolucion|frecuencia|personales|hogar|comparar|aumento|compromisos|pagos)\b/.test(raw))
       return {tool:'monthly'};
     const rest=raw.replace(period?.[0]??'','').replace(/\b(cuanto|que|por|aumento|subio|compare|compara|comparar|gaste|gastamos|mis|los|las|del|de|el|la|este|en|durante|total|gastos?|compras|ranking|top|comercios|categorias|evolucion|frecuencia|atipicos|recurrentes|personales|hogar|pagos|tarjetas?|cuotas|compromisos|pendientes|usd|ars|pesos|dolares)\b/g,'').trim();
-    if(rest || (/\b(usd|dolares)\b/.test(raw)&&/\b(ars|pesos)\b/.test(raw)) || (raw.includes('personales')&&raw.includes('hogar')))return {tool:'monthly'};
+    if((raw.includes('pendientes')&&!raw.includes('compromisos')) || rest || (/\b(usd|dolares)\b/.test(raw)&&/\b(ars|pesos)\b/.test(raw)) || (raw.includes('personales')&&raw.includes('hogar')))return {tool:'monthly'};
     const unit=period?.[0]??'mes';
     let to=today,from=today;
     const dates=unit.match(/\d{4}-\d\d-\d\d/g);

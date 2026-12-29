@@ -34,7 +34,8 @@ const RefreshContext = createContext<{ token: number; bump: () => void }>({
 export const useRefresh = () => useContext(RefreshContext);
 
 export default function App() {
-  const onStatements = useLocation().pathname === '/tarjetas';
+  const {pathname}=useLocation();
+  const onStatements = pathname === '/tarjetas';
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
@@ -133,7 +134,7 @@ export default function App() {
         </button>}
 
         <BottomNav />
-        {!onStatements && <button onClick={() => setShoppingOpen(true)} aria-label="Agregar producto a Compras"
+        {pathname==='/compras' && <button onClick={() => setShoppingOpen(true)} aria-label="Agregar producto a Compras"
           className="fixed bottom-36 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition active:scale-95 sm:right-[max(1rem,calc(50%-19rem))]">
           <ShoppingCart size={26} />
         </button>}
@@ -152,12 +153,11 @@ export default function App() {
 }
 
 const NAV = [
-  { to: '/', label: 'Resumen', icon: '◎' },
+  { to: '/', label: 'Análisis', icon: '◎' },
   { to: '/movimientos', label: 'Movimientos', icon: '≡' },
-  { to: '/hormiga', label: 'Hormiga', icon: '🐜' },
-  { to: '/compras', label: 'Compras', icon: 'shopping' },
-  { to: '/fijos', label: 'Fijos', icon: '↻' },
+  { to: '/asistente', label: 'Asistente', icon: '✧' },
   { to: '/tarjetas', label: 'Tarjetas', icon: 'card' },
+  { to: '/ajustes', label: 'Más', icon: '•••' },
 ];
 
 function BottomNav() {
@@ -181,8 +181,8 @@ function BottomNav() {
               }`
             }
           >
-            <span className="text-lg leading-none">{item.icon === 'card' ? <CreditCard size={18}/> : item.icon === 'shopping' ? <ShoppingCart size={18}/> : item.icon}</span>
-            <span>{item.label}{item.icon === 'shopping' && <ShoppingCount />}</span>
+            <span className="text-lg leading-none">{item.icon === 'card' ? <CreditCard size={18}/> : item.icon}</span>
+            <span>{item.label}{item.to === '/ajustes' && <ShoppingCount />}</span>
           </NavLink>
         ))}
       </div>

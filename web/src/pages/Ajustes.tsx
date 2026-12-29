@@ -37,6 +37,11 @@ export default function Ajustes() {
       <header className="px-1 pt-2">
         <h1 className="text-lg font-bold">Ajustes</h1>
       </header>
+      <div className="grid grid-cols-3 gap-2">
+        <Link to="/hormiga" className="card text-center text-sm">Hormiga</Link>
+        <Link to="/fijos" className="card text-center text-sm">Fijos</Link>
+        <Link to="/compras" className="card text-center text-sm">Compras</Link>
+      </div>
       <VeaSettings />
       <MlSettings />
 

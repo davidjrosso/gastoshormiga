@@ -1,3 +1,4 @@
+import {report} from '../src/assistant/report.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -97,5 +98,9 @@ for(const link of [true,false])test('conciliación explícita de descripciones d
   assert.throws(()=>saveStatement(f.householdId,r.id,1,doc,true,f.userId,[{...choice,transactionId:'ajeno'}]));
   saveStatement(f.householdId,r.id,1,doc,true,f.userId,[choice]);
   assert.deepEqual(sqlite.prepare("SELECT count(*) n FROM transactions WHERE household_id=? AND currency='ARS'").get(f.householdId),{n:link?1:2});
+  const result=report(f.householdId,'Uno',{from:'2026-10-01',to:'2026-10-31',scope:'all',currency:'ARS'},'2026-10-31');
+  assert.equal(result.total,link?12345:24690);
+  assert.equal(result.payments,30000);
+  assert.equal(result.commitments,12345);
   assert.deepEqual(sqlite.prepare('SELECT date,note FROM transactions WHERE id=?').get(id),{date:link?'2026-10-30':'2026-10-02',note:'Compra del barrio'});
 });

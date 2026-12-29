@@ -182,7 +182,7 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         const pending=!!store.pending(operationId);
         setLocked(pending);
         window.dispatchEvent(new Event('hormiga-queue'));
-        if(pending){setError('Confirmación pendiente. Se reintentará con los mismos datos al volver a Inicio.');return;}
+        if(pending){setError(err instanceof ApiError && err.status===409 ? err.message : 'Confirmación pendiente. Se reintentará con los mismos datos al volver a Análisis.');return;}
       }
       setError(err instanceof ApiError ? err.message : 'No se pudo guardar');
     } finally {

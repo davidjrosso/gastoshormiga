@@ -13,7 +13,7 @@ export default function PeriodAnswer({data:r,verify,open,busy}:{
   return <article className="space-y-2 break-words rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
     <p>{from} a {to} · {currency} · {{all:'Todos',personal:'Destinatario con tu nombre',home:'Destinatario Hogar'}[scope]}</p>
     <strong className="text-xl">{amount(r.total)}</strong>
-    <p>{r.count} movimientos en {r.activeDays} días con registros · Neto imputado nominal</p>
+    <p>{r.count} {r.count===1?'movimiento':'movimientos'} en {r.activeDays} {r.activeDays===1?'día':'días'} con registros · Neto imputado nominal</p>
     <p>Referencia del {r.start} al {r.end}</p>
     {r.previous===null?<><p>{r.reason}</p>
       {r.reason.startsWith('Verificá')&&<button className="btn-primary" disabled={busy} onClick={verify}>Verifiqué que ambos períodos están completos · Comparar</button>}
