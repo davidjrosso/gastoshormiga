@@ -12,7 +12,7 @@ export const recurringRoutes = new Hono<AppEnv>();
 recurringRoutes.use('*', requireAuth);
 
 import {cashflow,plans,type Planned} from '../analytics/cashflow.js';
-import {checkImported,ImportedMatch} from '../statements/reverse.js';
+import {importedCandidates} from '../statements/reverse.js';
 import {createHash} from 'node:crypto';
 
 const stamp=(p:Planned)=>createHash('sha256').update(JSON.stringify(p)).digest('hex');
@@ -32,13 +32,43 @@ recurringRoutes.get('/cashflow',c=>{
   return c.json({...data,fixed:data.fixed.map(p=>({...p,stamp:stamp(p)}))});
 });
 
-export function confirmFixed(home:string,user:string,period:string,currency:string,expected:string,today=todayISO(),decision?:string){
+type Actual={date:string;amountMinor:number;link?:string};
+type Candidate={id:string;label:string;allowed:boolean};
+class PossibleDuplicate extends Error{
+  constructor(public token:string,public candidates:Candidate[]){
+    super('Hay gastos parecidos. Elegí el pago existente o confirmá que fue otro.');
+  }
+}
+function checkPayment(home:string,p:Planned,expected:string,today:string,decision?:string,link?:string){
+  const card=new Map(importedCandidates(home,p).map(c=>[c.id,c.label]));
+  const rows=sqlite.prepare(`SELECT t.id,t.date,t.paid_by_user_id payer,t.note,m.name,
+    json_extract(d.data_json,'$.concept') concept,t.recurring_rule_id ruleId,
+    EXISTS(SELECT 1 FROM fixed_payments f WHERE f.transaction_id=t.id) settled
+    FROM confirmed_transactions t LEFT JOIN merchants m ON m.id=t.merchant_id AND m.household_id=t.household_id
+    LEFT JOIN expense_details d ON d.transaction_id=t.id
+    WHERE t.household_id=? AND t.type='gasto' AND t.currency=? AND t.account_id=? AND t.amount_minor=?
+    ORDER BY t.id`).all(home,p.currency,p.accountId,p.amountMinor) as
+    {id:string;date:string;payer:string|null;name:string|null;note:string|null;concept:string|null;ruleId:string|null;settled:number}[];
+  const candidates=rows.filter(r=>card.has(r.id)||Math.abs(Date.parse(r.date)-Date.parse(p.date))<=3*86400000)
+    .map(r=>({id:r.id,label:card.get(r.id)??[r.date,r.concept,r.name,r.note].filter(Boolean).join(' · '),
+      allowed:(card.has(r.id)||r.date<=today)&&!r.ruleId&&!r.settled&&(!p.paidByUserId||!r.payer||p.paidByUserId===r.payer)}));
+  const token=createHash('sha256').update(JSON.stringify([home,expected,p,candidates])).digest('hex');
+  if((candidates.length||decision||link) && (decision!==token || (link&&!candidates.some(c=>c.allowed&&c.id===link))))
+    throw new PossibleDuplicate(token,candidates);
+}
+
+export function confirmFixed(home:string,user:string,period:string,currency:string,expected:string,today=todayISO(),decision?:string,actual?:Actual){
   return sqlite.transaction(()=>{
-    const p=plans(home,period,currency,today).find(item=>stamp(item)===expected);
-    if(!p || p.date>today || referenceError(home,p) || p.amountMinor<=0)return false;
-    checkImported(home,p,decision);
-    let id=p.id;
-    if(!p.legacy){
+    const plan=plans(home,period,currency,today).find(item=>stamp(item)===expected);
+    if(!plan)return false;
+    const p={...plan,date:actual?.date??plan.date,amountMinor:actual?.amountMinor??plan.amountMinor};
+    if(p.date>today || referenceError(home,p) || !Number.isSafeInteger(p.amountMinor) || p.amountMinor<=0)return false;
+    const ruleId=p.legacy?(sqlite.prepare('SELECT recurring_rule_id id FROM transactions WHERE household_id=? AND id=?')
+      .get(home,p.id) as {id:string}).id:p.id;
+    if(sqlite.prepare('SELECT 1 FROM fixed_payments WHERE household_id=? AND rule_id=? AND period=?').get(home,ruleId,period))return false;
+    checkPayment(home,p,expected,today,decision,actual?.link);
+    let id=actual?.link??p.id;
+    if(!actual?.link&&!p.legacy){
       const rule=db.select().from(recurringRules).where(and(eq(recurringRules.id,p.id),eq(recurringRules.householdId,home))).get();
       if(!rule)return false;
       id=db.insert(transactions).values({
@@ -49,22 +79,31 @@ export function confirmFixed(home:string,user:string,period:string,currency:stri
       }).returning().get().id;
       db.update(recurringRules).set({lastGeneratedPeriod:period}).where(eq(recurringRules.id,p.id)).run();
     }
-    sqlite.prepare('INSERT INTO fixed_confirmations VALUES(?,?,?)').run(id,user,Date.now());
+    if(!actual?.link && p.legacy && (p.date!==plan.date||p.amountMinor!==plan.amountMinor)){
+      if(p.amountMinor!==plan.amountMinor && sqlite.prepare("SELECT 1 FROM expense_details WHERE transaction_id=? AND json_array_length(data_json,'$.parts')>0").get(id))return false;
+      sqlite.prepare('UPDATE transactions SET date=?,amount_minor=?,usd_rate_minor=?,updated_at=? WHERE id=? AND household_id=?')
+        .run(p.date,p.amountMinor,getRateForDate(householdRateType(home),p.date),Date.now(),id,home);
+    }
+    if(!actual?.link)sqlite.prepare('INSERT INTO fixed_confirmations VALUES(?,?,?)').run(id,user,Date.now());
+    sqlite.prepare('INSERT INTO fixed_payments VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(home,ruleId,period,id,plan.date,plan.amountMinor,p.date,p.amountMinor,plan.legacy?plan.id:null,user,Date.now());
     return true;
   }).immediate();
 }
 recurringRoutes.post('/confirm',async c=>{
   const user=c.get('user');
   const body=z.object({period:month,currency:z.enum(['ARS','USD']),expectedUser:z.string(),
+    actual:z.object({date:z.string().date(),amountMinor:z.number().int().positive().max(Math.floor(Number.MAX_SAFE_INTEGER/10)),
+      link:z.string().min(1).optional()}).strict().optional(),
     stamp:z.string().length(64),decision:z.string().length(64).optional()}).strict().safeParse(await c.req.json().catch(()=>null));
   if(!body.success || body.data.expectedUser!==user.id)return c.json({error:'Revisá los datos y la sesión.'},400);
   try{
     const {period,currency,stamp,decision}=body.data;
-    if(!confirmFixed(user.householdId,user.id,period,currency,stamp,todayISO(),decision))
+    if(!confirmFixed(user.householdId,user.id,period,currency,stamp,todayISO(),decision,body.data.actual))
       return c.json({error:'El pago cambió, ya fue registrado o todavía es futuro. Actualizá la vista.'},409);
     return c.json({ok:true});
   }catch(e){
-    if(e instanceof ImportedMatch)return c.json({error:e.message,token:e.token,matches:e.matches},409);
+    if(e instanceof PossibleDuplicate)return c.json({error:e.message,token:e.token,matches:e.candidates.map(x=>x.label),candidates:e.candidates},409);
     throw e;
   }
 });

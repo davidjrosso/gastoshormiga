@@ -168,3 +168,54 @@ it('apertura sin altas, confirmación individual y corte de acumulados',async()=
     assert.equal(confirmFixed(home,f.userId,'2026-10','ARS',createHash('sha256').update(JSON.stringify(prior.fixed[0])).digest('hex'),today),true);
     assert.equal(cashflow(home,'2026-10','ARS',today).spent,3100);
   });
+
+it('Pago real fuera del mes respeta el período del fijo, el resultado y el próximo vencimiento',()=>{
+  const f=makeHousehold(),home=f.householdId;
+  const rule=addRule(f);
+  sqlite.prepare("UPDATE recurring_rules SET created_at=?, day_of_month=28 WHERE id=?").run(Date.parse('2026-04-01'),rule);
+  const today='2026-06-02';
+  const planned=plans(home,'2026-05','ARS',today)[0];
+  const stamp=createHash('sha256').update(JSON.stringify(planned)).digest('hex');
+  const pay=(date:string)=>confirmFixed(home,f.userId,'2026-05','ARS',stamp,today,undefined,{date,amountMinor:4500});
+  assert.equal(pay('2026-06-03'),false);
+  assert.equal(pay('2026-06-01'),true);
+  assert.equal(pay('2026-06-01'),false);
+  const may=cashflow(home,'2026-05','ARS',today),june=cashflow(home,'2026-06','ARS',today);
+  assert.equal(may.spent,0);assert.equal(may.fixed.length,0);
+  assert.equal(june.spent,4500);assert.equal(june.fixed.length,1);assert.equal(june.planned,70000000);
+});
+it('Un fijo puede usar una compra ya cargada o conservar dos pagos reales',()=>{
+  for(const link of [true,false]){
+    const f=makeHousehold(),home=f.householdId;
+    addRule(f);
+    const today='2026-04-10',period='2026-04';
+    const planned=plans(home,period,'ARS',today)[0];
+    const stamp=createHash('sha256').update(JSON.stringify(planned)).digest('hex');
+    const id=addTx(f,{date:today,amountMinor:500});
+    const pay=(decision?:string,selected?:string)=>confirmFixed(home,f.userId,period,'ARS',stamp,today,decision,
+      {date:today,amountMinor:500,link:selected});
+    let token='';
+    assert.throws(()=>pay(),(e:any)=>{token=e.token;return e.candidates[0].id===id;});
+    assert.throws(()=>pay(token,'otro-hogar'));
+    assert.equal(pay(token,link?id:undefined),true);
+    assert.equal(cashflow(home,period,'ARS',today).spent,link?500:1000);
+    assert.deepEqual(sqlite.prepare('SELECT planned_minor,paid_minor,paid_date FROM fixed_payments WHERE household_id=?').get(home),
+      {planned_minor:70000000,paid_minor:500,paid_date:today});
+    assert.equal(plans(home,period,'ARS',today).length,0);
+  }
+});
+it('Resultado mensual separado del dinero líquido y pagos de deuda',()=>{
+  const f=makeHousehold(),date='2026-04-09',card=randomUUID();
+  sqlite.prepare("INSERT INTO accounts(id,household_id,name,type,currency) VALUES (?,?,'Crédito','tarjeta','ARS')").run(card,f.householdId);
+  addTx(f,{date:'2026-03-02',amountMinor:5000,type:'ingreso'});
+  addTx(f,{date,amountMinor:8000,type:'ingreso'});
+  addTx(f,{date,amountMinor:300});
+  addTx({...f,accountId:card},{date,amountMinor:2500});
+  addTx({...f,accountId:card},{date,amountMinor:-100});
+  const transfer=addTx(f,{date,type:'transferencia',amountMinor:700});
+  sqlite.prepare("UPDATE transactions SET to_account_id=?,currency_to='ARS',amount_to_minor=700 WHERE id=?").run(card,transfer);
+  addTx(f,{date:'2026-04-30',amountMinor:1000});
+  const r=cashflow(f.householdId,'2026-04','ARS',date);
+  assert.equal(r.result,5300);assert.equal(r.cardSpent,2400);assert.equal(r.debtPaid,700);
+  assert.equal(r.available,12000);assert.equal(r.scheduled,1000);
+});

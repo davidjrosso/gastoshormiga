@@ -353,6 +353,18 @@ const MIGRATIONS: string[] = [
     CREATE VIEW effective_transactions AS SELECT * FROM confirmed_transactions
       WHERE date<=date('now','-3 hours');
   `,
+  // v16 · a bill belongs to its due month even when paid in a different month.
+  `
+    CREATE TABLE fixed_payments (
+      household_id TEXT NOT NULL REFERENCES households(id),
+      rule_id TEXT NOT NULL, period TEXT NOT NULL,
+      transaction_id TEXT NOT NULL UNIQUE REFERENCES transactions(id) ON DELETE CASCADE,
+      planned_date TEXT NOT NULL, planned_minor INTEGER NOT NULL,
+      paid_date TEXT NOT NULL, paid_minor INTEGER NOT NULL CHECK(paid_minor>0),
+      legacy_id TEXT, confirmed_by TEXT NOT NULL REFERENCES users(id), confirmed_at INTEGER NOT NULL,
+      PRIMARY KEY(household_id,rule_id,period)
+    );
+  `,
 ];
 
 export function runMigrations(db: BetterSqlite3.Database): { from: number; to: number } {

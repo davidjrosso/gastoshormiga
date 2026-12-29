@@ -28,6 +28,15 @@ const isProd = process.env.NODE_ENV === 'production';
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;
 
 const app = new Hono<AppEnv>();
+app.use('/api/*',async(c,next)=>{
+  c.header('Cache-Control','private, no-store');
+  const origin=process.env.PILOT_PROXY_ORIGIN;
+  if(origin && !['GET','HEAD'].includes(c.req.method) && c.req.header('Origin')!==origin)
+    return c.json({error:'Origen no autorizado.'},403);
+  await next();
+  c.header('Cache-Control','private, no-store');
+  c.header('Pragma','no-cache');
+});
 
 // En desarrollo el front corre en Vite (5173) y la API acá (3001), así que
 // son orígenes distintos y hacen falta CORS con credenciales para la cookie.
@@ -92,7 +101,7 @@ if ((isProd || pilot) && existsSync(WEB_DIST)) {
 }
 
 purgeExpiredSessions();
-if (!pilot) startRateScheduler();
+if (!pilot && !process.env.PILOT_PROXY_ORIGIN) startRateScheduler();
 startDaily();
 
 // Por defecto solo escucha en loopback: en el VPS quien habla con internet es

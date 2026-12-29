@@ -52,29 +52,14 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // La app tiene que abrir sin conexión y mostrar lo último que vio.
-        // Las llamadas a la API van a red primero: datos viejos en una app de
-        // plata es peor que un error honesto.
+        importScripts: ['purge-api-v2.js'],
         navigateFallback: `${APP_BASE}index.html`,
-        // Las navegaciones a la API (p. ej. la vuelta de OAuth de Mercado Libre) van al servidor.
-        navigateFallbackDenylist: [/\/api\//],
-        runtimeCaching: [
-          { urlPattern: /\/api\/(?:assistant|transactions|accounts|categories|merchants)(?:\/|$|\?)/, handler: 'NetworkOnly' },
-          { urlPattern: /\/api\/(?:shopping|auth|ml)(?:\/|$|\?)/, handler: 'NetworkOnly' },
-          { urlPattern: /\/api\/events(?:\/|\?|$)/, handler: 'NetworkOnly' },
-          { urlPattern: /\/api\/analytics\/installments(?:\?|$)/, handler: 'NetworkOnly' },
-          { urlPattern: /\/api\/analytics\/(?:expenses|expense-options)(?:\?|$)/, handler: 'NetworkOnly' },
-          { urlPattern: /\/api\/statements(?:\/|$)/, handler: 'NetworkOnly' },
-          {
-            urlPattern: /\/api\/.*/,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api',
-              networkTimeoutSeconds: 5,
-              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 },
-            },
-          },
-        ],
+        navigateFallbackDenylist: [/\/api(?:\/|\?|$)/],
+        runtimeCaching: [{
+          urlPattern: /\/api(?:\/|\?|$)/,
+          handler: 'NetworkOnly',
+          options: { fetchOptions: { cache: 'no-store' } },
+        }],
       },
     }),
   ],

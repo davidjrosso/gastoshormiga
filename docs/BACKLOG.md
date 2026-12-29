@@ -1,25 +1,27 @@
-# Hormiga · 0.9.0-beta.1 · SQLite v15
+# Hormiga · 0.9.0-beta.2 · SQLite v16
 
-Base de revisión 0bb8284. La [ampliación](HORMIGA_IA.md) tiene prioridad sobre el [plan original](PLAN_V0.9.md). El detalle operativo está en [PILOTO.md](PILOTO.md).
+Prioridad actual · comprobar el uso real con un hogar de prueba. Mantener el foco en el piloto. La [ampliación](HORMIGA_IA.md) tiene prioridad sobre el [plan original](PLAN_V0.9.md).
 
 ## Disponible
 
-- Captura manual, rápida por texto, favoritos y borradores locales. Confirmación explícita, reintento del cuerpo congelado, comprobante por operación, sesión y coordinación de editores con Web Locks.
-- Análisis de categorías, subcategorías, comercios, conceptos, pagadores y destinatarios. Detalle hasta el movimiento. Día, semana, mes, trimestre, semestre y fechas ISO. Consultas por nombre exacto mensuales. Comparaciones nominales de igual duración con controles de cobertura. Frecuencia, evolución, recurrencia y atípicos con evidencia paginada.
-- Informes diarios optativos, cursor persistente, recuperación acotada por día y acumulado hasta la fecha del informe. Avisos internos configurables. Propuestas de carga sin autorización de escritura para la IA.
-- Análisis por moneda con ingresos registrados, gasto efectivo, fijos previstos, movimientos futuros y cuotas del próximo mes respecto de hoy. Las previsiones no se suman al neto. Confirmación individual de fijos vencidos. La apertura de la aplicación no genera compras. Movimientos identifica registros previstos.
-- PDF, OCR y JSON de tarjeta, revisión de totales y titulares, pagos separados y coincidencias en ambos órdenes de carga. Conservar dos compras reales exige una decisión explícita. Los importes parciales o repartidos que no coinciden exactamente requieren revisión manual.
-- Registro y hogar inicial en una transacción. Categorías de ingreso y gasto, efectivo, banco, tarjeta ARS y ahorro USD. Más → Cuentas y tarjetas permite agregar cuentas y tarjetas. El piloto tiene almacenamiento independiente, HTTPS, código de registro, respaldo en caliente y restauración a otro perfil.
-- Proveedor simulado activo. [Configuración propuesta](PROVEEDOR_IA.md) para consumo, privacidad y costos de un futuro adaptador real. Sin llamadas pagas.
+- Captura manual, texto, favoritos, borradores locales, reintento y coordinación entre pestañas. Gastos por moneda, categoría, subcategoría, comercio, concepto y destinatario. Evidencia paginada y navegación al movimiento.
+- Consultas de períodos, controles de cobertura, asistente simulado, propuestas sin escritura automática, informe diario con recuperación y recordatorios internos.
+- PDF, OCR y [JSON de tarjeta](IMPORTACION_IA.md), conciliación en ambos órdenes y pagos excluidos del gasto. Revisión explícita para compras iguales.
+- API sin almacenamiento en caché, limpieza limitada a las rutas propias y conservación de pendientes locales.
+- Fijos con fecha e importe pagados, confirmación por período, detección de duplicados y vinculación. Vista diferenciada de resultado, consumo con tarjeta, transferencias para saldar deuda, disponibilidad y compromisos.
+- Piloto local con HTTPS, código de alta, sesiones, nuevas cuentas y tarjetas, copia automática y restauración aislada. [Propuesta para VPS](VPS_PILOTO.md) preparada con Nginx, servicio y temporizador independientes. No instalada.
 
-## Antes de ampliar el piloto
+## Antes del uso real
 
-1. Android físico · validar conexión por Wi-Fi privada con CA verificada, instalación PWA, suspensión, dictado, teclado decimal, navegación y confirmación de favoritos. Medir diez repeticiones y reportar mediana y peor tiempo frente al objetivo de cinco segundos.
-2. Estabilidad · dos dispositivos, cortes reales durante la confirmación, cambios de sesión, cliente anterior y navegadores sin Web Locks. Probar importaciones por archivo y conciliación táctil, tanto vincular como conservar dos compras.
-3. Exactitud · ensayar histórico solo sobre copia autorizada. Revisar fijos antiguos sin constancia, reglas cambiadas, cargos divididos, cuotas sin identificación, compras del mismo importe y destinatarios homónimos. Una previsión sin pago confirmado no equivale a una deuda certificada.
-4. Rendimiento · medir varios hogares consultando a la vez, muchos comercios y desgloses. Se limita la evidencia enviada. El cálculo aún recorre el período completo y el ranking agregado no está paginado.
-5. Evolución · identidad estable de destinatarios, IPC en comparaciones del asistente, mayor cobertura de lenguaje natural y comparación por fuentes verificadas. Notificaciones externas y proveedor real requieren consentimiento y presupuesto explícitos. No hay autorización de producción.
+1. Obtener aprobación explícita antes de modificar el VPS. Confirmar dominio, recursos, aislamiento, TLS y acceso protegido. Instalar solo el release aprobado y empezar con una base vacía.
+2. Comprobar respaldo automático, estado del temporizador, restauración con reinicio de sesión y recuperación de importes. Acordar retención, alarmas y destino cifrado separado del VPS. Evitar pérdidas por falta de espacio.
+3. Completar la [lista Android](ANDROID.md) incluyendo cachés antiguas, borradores, dos sesiones, red inestable, PWA y tiempo de carga. Si se cambia de dominio, conciliar los pendientes desde el origen anterior.
+4. Revisar cargos divididos, diferencias de fecha, fijos modificados y pagos en moneda distinta. El disponible refleja registros locales y no certifica el saldo bancario ni el saldo total de deuda.
 
-## Validación del corte
+## Después del piloto
 
-174 pruebas de servidor y 8 de web aprobadas. Typecheck y builds completos. Ensayo HTTPS local con respaldo y restauración aprobados. La prueba de volumen comprueba conteo, total, límite de respuesta y ausencia de solapamiento en tres páginas de una muestra de 20.000 movimientos. Detalle en [ENTREGA-IA.md](../ENTREGA-IA.md).
+El siguiente hito será el [proveedor real de IA](PROVEEDOR_IA.md), con consentimiento, presupuesto y límites de consumo acordados antes de activarlo. El motor contable sigue siendo determinista. Quedan para revisión posterior el ajuste por IPC, destinatarios homónimos y el desempeño bajo concurrencia.
+
+## Pruebas
+
+177 de servidor y 9 de web aprobadas, typechecks, compilaciones y ensayo adicional HTTPS y recuperación. Detalle y restricciones en [ENTREGA-IA.md](../ENTREGA-IA.md).

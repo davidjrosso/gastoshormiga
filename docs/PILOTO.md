@@ -1,6 +1,8 @@
-# Hormiga 0.9.0-beta.1 · Piloto privado
+# Hormiga 0.9.0-beta.2 · Piloto local privado
 
-SQLite v15. Este procedimiento crea datos independientes por usuario del sistema y perfil. Nunca apuntar el piloto a la base anterior. Solo para red local privada, con acceso restringido al equipo y al teléfono autorizados.
+Para el VPS consultar la [propuesta pendiente de aprobación](VPS_PILOTO.md). Para el teléfono usar la [lista de pruebas físicas](ANDROID.md).
+
+SQLite v16. Este procedimiento crea datos independientes por usuario del sistema y perfil. Nunca apuntar el piloto a la base anterior. Solo para red local privada, con acceso restringido al equipo y al teléfono autorizados.
 
 ## Preparar los binarios
 
@@ -52,9 +54,11 @@ npm --prefix server run private -- restore ensayo $archivo
 npm --prefix server run private -- cert ensayo $lan
 ```
 
+El servidor HTTPS privado genera una copia verificada antes de arrancar y cada seis horas de actividad. La copia de arranque precede a cualquier migración. Revisar espacio y errores antes de comenzar cada sesión. No hay limpieza automática. El respaldo manual sigue disponible.
+
 La copia usa la [API de respaldo de SQLite](https://www.sqlite.org/backup.html) e incluye las escrituras confirmadas. No copiar solo el archivo principal mientras se usa WAL. El respaldo se guarda en $HOME\.hormiga-beta. Verificar el mensaje de integridad y conservar otra copia cifrada en un medio independiente. Los borradores locales del navegador y el material TLS no forman parte del respaldo. La copia incluye sesiones y datos personales. Mantenerla privada.
 
-Restore exige un nombre de perfil inexistente, verifica integridad y claves foráneas, migra la copia y genera un código de registro nuevo. Para probarlo, detener la instancia anterior, instalar la nueva CA y arrancar el perfil ensayo. Comprobar inicio de sesión, cantidad de movimientos, importes por moneda, fijos y tarjetas. Nunca reemplazar la base original ni usar dos perfiles a la vez para registrar gastos.
+Restore exige un nombre de perfil inexistente, verifica integridad y claves foráneas, migra la copia y genera un código de registro nuevo e invalida las sesiones recuperadas. Para probarlo, detener la instancia anterior, instalar la nueva CA y arrancar el perfil ensayo. Comprobar inicio de sesión, cantidad de movimientos, importes por moneda, fijos y tarjetas. Nunca reemplazar la base original ni usar dos perfiles a la vez para registrar gastos.
 
 ## Actualización
 
@@ -62,6 +66,6 @@ Sincronizar pendientes, suspender cargas, generar y verificar un respaldo y dete
 
 ## Verificación
 
-La prueba `npm --prefix server run test:private` requiere ambos builds y OpenSSL. Usa directorio temporal, datos sintéticos, HTTPS en loopback y el puerto 8443 libre. Comprueba rechazo sin sesión y sin código, alta, categorías, cuentas iniciales sin saldo, tarjeta adicional, copia en caliente y login tras restaurar.
+La prueba `npm --prefix server run test:private` requiere ambos builds y OpenSSL. Usa directorio temporal, datos sintéticos, HTTPS en loopback y el puertos locales 8443 y 3147 libres. Comprueba rechazo sin sesión y sin código, alta, categorías, cuentas iniciales sin saldo, tarjeta adicional, pago por importe real, copia en caliente, rechazo de archivo vacío y de sesión previa, login tras restaurar y validación del origen en modo proxy.
 
 En Android físico quedan pendientes confianza TLS y acceso LAN, PWA, teclado decimal, dictado, suspensión, cortes de red, reintentos, dos pestañas, cambio de usuario, archivo JSON, conciliación táctil y diez cargas por favorito cronometradas desde el primer dígito hasta la respuesta. Objetivo inferior a cinco segundos. El ensayo móvil emulado anterior no certifica esta beta.

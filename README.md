@@ -1,6 +1,6 @@
 # hormiga
 
-**0.9.0-beta.1 · SQLite v15** · Para la instalación privada con HTTPS, respaldo y restauración usá [PILOTO](docs/PILOTO.md). Consultá el [estado vigente](docs/BACKLOG.md) antes de usar las instrucciones históricas de desarrollo.
+**0.9.0-beta.2 · SQLite v16** · Para la instalación privada con HTTPS, respaldo y restauración usá [PILOTO](docs/PILOTO.md). Consultá el [estado vigente](docs/BACKLOG.md) antes de usar las instrucciones históricas de desarrollo.
 
 Control de la economía del hogar para dos personas, pensado para Argentina.
 

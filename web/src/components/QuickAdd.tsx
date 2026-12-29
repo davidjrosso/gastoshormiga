@@ -227,6 +227,7 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           ))}
         </div>
 
+        {kind==='gasto'&&<p className="mb-2 text-xs">Para pagar un resumen, elegí Transferencia y seleccioná la tarjeta como destino.</p>}
         <div className="card">
           <label className="label" htmlFor="amount">
             {isFx ? `Cuántos ${fromAccount?.currency} salen` : 'Monto'}
@@ -319,6 +320,7 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         {kind === 'transferencia' ? (
           <div className="card mt-3 space-y-3">
             <div>
+              <p className="mb-2 text-sm">{toAccount?.type==='tarjeta'?'Pago de tarjeta · reduce el saldo de origen y no suma otro gasto.':'Para pagar un resumen elegí la tarjeta como destino.'}</p>
               <label className="label" htmlFor="from">Desde</label>
               <select id="from" className="input mt-1" value={accountId}
                       onChange={(e) => setAccountId(e.target.value)}>

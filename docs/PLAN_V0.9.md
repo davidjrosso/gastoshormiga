@@ -138,7 +138,7 @@ Validar meses, rango de 1 a 24 meses, enumeraciones, filtros e IDs por hogar con
 
 ## 6. Migraciones y compatibilidad
 
-El esquema vigente es SQLite v15. Consultar [el backlog](BACKLOG.md) para la funcionalidad implementada y [el procedimiento de piloto](PILOTO.md) para ensayar copias, restauración y actualización. Verificar integridad, claves foráneas e igualdad de registros originales. Diferenciar los importes previstos de los efectivos.
+El esquema vigente es SQLite v16. Consultar [el backlog](BACKLOG.md) para la funcionalidad implementada y [el procedimiento de piloto](PILOTO.md) para ensayar copias, restauración y actualización. Verificar integridad, claves foráneas e igualdad de registros originales. Diferenciar los importes previstos de los efectivos.
 
 **Retorno seguro**. Mantener el inicio anterior seleccionable mientras se valida el nuevo. Una vez migrado, desactivar la nueva interfaz con un binario compatible con el esquema alcanzado. Nunca arrancar un binario anterior contra un esquema más reciente, bajar `user_version` ni reemplazar una base real por DEV. Ante restauración, detener escrituras y reconciliar las posteriores al respaldo antes de decidir.
 

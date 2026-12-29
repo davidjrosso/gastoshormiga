@@ -10,7 +10,7 @@ export class ImportedMatch extends Error {
 }
 
 // Validate while holding the same write transaction as the new expense.
-export function checkImported(home:string,d:Purchase,decision?:string){
+export function importedCandidates(home:string,d:Purchase){
   const rows=sqlite.prepare(`SELECT t.id,t.date,l.line_id,s.document_json FROM transactions t
     JOIN card_movement_links l ON l.transaction_id=t.id
     JOIN card_statements s ON s.id=l.statement_id AND s.household_id=t.household_id
@@ -22,6 +22,10 @@ export function checkImported(home:string,d:Purchase,decision?:string){
     if(!line || (r.date!==d.date && Math.abs(Date.parse(line.date)-Date.parse(d.date))>3*86400000))return [];
     return [{id:r.id,label:line.date+' · '+line.description+' · cierre '+r.date}];
   });
+  return matches;
+}
+export function checkImported(home:string,d:Purchase,decision?:string){
+  const matches=importedCandidates(home,d);
   if(!matches.length)return;
   const token=createHash('sha256').update(JSON.stringify([home,d,matches])).digest('hex');
   if(decision!==token)throw new ImportedMatch(token,matches.map(m=>m.label));

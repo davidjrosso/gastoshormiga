@@ -3,7 +3,7 @@
 Los consumos y cuotas pueden etiquetarse con eventos. El alcance individual
 o a toda la compra es explicito; ver [EVENTOS.md](EVENTOS.md). Un evento
 extraordinario no reduce el importe de cuotas comprometidas. Se puede filtrar
-por evento en Movimientos. El esquema actual es SQLite v15.
+por evento en Movimientos. El esquema actual es SQLite v16.
 
 ## Cuotas comprometidas
 

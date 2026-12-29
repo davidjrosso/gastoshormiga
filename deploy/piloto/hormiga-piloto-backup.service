@@ -1,0 +1,27 @@
+[Unit]
+Description=Copia consistente de Hormiga piloto
+
+[Service]
+Type=oneshot
+User=hormiga-piloto
+Group=hormiga-piloto
+WorkingDirectory=/opt/hormiga-piloto/current/server
+Environment=HOME=/var/lib/hormiga-piloto
+EnvironmentFile=/etc/hormiga-piloto/piloto.env
+StateDirectory=hormiga-piloto
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+ExecStart=/usr/bin/node dist/private.js backup ${PROFILE}
+TimeoutStartSec=15min

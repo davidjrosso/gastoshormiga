@@ -68,6 +68,7 @@ export function postStatementMovements(household: string, statementId: string, d
       LEFT JOIN expense_details d ON d.transaction_id=t.id
       WHERE t.type='gasto' AND t.household_id=? AND t.account_id=? AND t.currency=? AND t.amount_minor=?
       AND (t.date=? OR t.date BETWEEN date(?,'-3 days') AND date(?,'+3 days'))
+      AND NOT EXISTS (SELECT 1 FROM fixed_payments p WHERE p.legacy_id=t.id AND p.transaction_id<>t.id)
       AND NOT EXISTS (SELECT 1 FROM card_movement_links l WHERE l.transaction_id=t.id) ORDER BY t.id`)
       .all(household,doc.accountId,line.currency,amount,date,line.date,line.date) as
       {id:string;date:string;payer:string|null;rate:number|null;merchant:string|null;note:string|null;concept:string|null}[];

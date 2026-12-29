@@ -17,7 +17,7 @@
 const BASE = `${import.meta.env.BASE_URL}api`.replace(/\/{2,}/g, '/');
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number, public match?:{token:string;matches:string[]}) {
+  constructor(message: string, public status: number, public match?:{token:string;matches:string[];candidates?:{id:string;label:string;allowed:boolean}[]}) {
     super(message);
   }
 }
@@ -27,6 +27,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     credentials: 'include',
     headers: options.body ? { 'Content-Type': 'application/json' } : undefined,
     ...options,
+    cache:'no-store',
   });
 
   if (!res.ok) {
@@ -285,6 +286,7 @@ export interface HouseholdEvent {
 }
 
 export interface Flow {
+  result:number;planned:number;cutoff:string;currency:string;available:number;cardSpent:number;debtPaid:number;
   today:string;period:string;income:number;spent:number;scheduled:number;next:string;installments:number;
   fixed:{stamp:string;legacy:number;description:string;date:string;amountMinor:number;accountId:string;paidByUserId:string|null}[];
 }
@@ -402,6 +404,6 @@ export const api = {
     patch<RecurringRule>(`/recurring/${id}`, data),
   deleteRecurring: (id: string) => del<{ ok: true }>(`/recurring/${id}`),
   flow:(period:string,currency:string)=>get<Flow>('/recurring/cashflow?'+new URLSearchParams({period,currency})),
-  confirmFixed:(period:string,currency:string,stamp:string,expectedUser:string,decision?:string)=>
-    post<{ok:true}>('/recurring/confirm',{period,currency,stamp,expectedUser,decision}),
+  confirmFixed:(period:string,currency:string,stamp:string,expectedUser:string,actual:{date:string;amountMinor:number;link?:string},decision?:string)=>
+    post<{ok:true}>('/recurring/confirm',{period,currency,stamp,expectedUser,actual,decision}),
 };
