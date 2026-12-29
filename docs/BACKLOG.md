@@ -2,6 +2,10 @@
 
 Rige [HORMIGA_IA.md](HORMIGA_IA.md) sobre [PLAN_V0.9.md](PLAN_V0.9.md). Cada versión alpha se prueba con datos sintéticos. Ninguna implica autorización de producción.
 
+## Corte 0.9.0-alpha.10 · Auditoría previa a continuar
+
+Los cambios funcionales llegan hasta alpha.9. Alpha.10 conserva SQLite v12 y prepara la revisión de [los cuatro commits de implementación](../ENTREGA-IA.md). El desarrollo queda en pausa hasta la devolución de la auditoría.
+
 | Hito | Estado y siguiente entrega |
 |---|---|
 | 0 | Auditoría y línea base completas. Reutilizar v9. El esquema ya permite jerarquía, revisión y partes. Ensayar restauración aislada antes del piloto. |
@@ -29,7 +33,18 @@ Abrí Preguntale a Hormiga y probá «¿En qué gasté más este mes?», «Top c
 
 El informe está desactivado inicialmente. Al activarlo, el servidor verifica la agenda al arrancar y cada minuto, según hora argentina. Guarda como máximo un informe por usuario y día, separado por moneda. Los últimos siete están disponibles en Inicio. La instantánea corresponde a la hora de ejecución. Si el servidor permanece apagado un día completo, ese día no se reconstruye. No se envían mensajes ni se consulta ningún proveedor externo.
 
-### Verificación alpha.9
+### Verificación de publicación · alpha.10
+
+Node 22.23.2 y `APP_BASE=hormiga`. Servidor 160/160 y web 7/7, sin omisiones ni cancelaciones. TypeScript y compilación aprobados en ambos proyectos. El frontend generó el service worker y el manifiesto de la PWA. Las pruebas de navegador indicadas abajo corresponden a la etapa funcional previa.
+
+### Pendientes de validación
+
+- Repetir en Android/PWA la carga y la recuperación de operaciones con pérdida de red después de confirmar. Verificar varias pestañas, cambio de usuario y medición de tiempos.
+- Contrastar JSON v1 con más diseños anonimizados. Los documentos sin datos críticos o con otra identidad contable requieren revisión. No hay extracción multimodal integrada.
+- Verificar el informe diario en un piloto prolongado. El programador depende de que el servidor esté en ejecución. La generación optativa no incluye notificaciones externas.
+- Ensayar la migración y la restauración en copia autorizada antes de cualquier corte.
+
+### Verificación funcional previa · alpha.9
 
 160 pruebas server y 7 web, typecheck y compilaciones correctas. En navegador con base ficticia se recuperaron borradores tras recarga, se confirmó un gasto con centavos y se cotejó con la respuesta del asistente. Se comprobó la fuente del JSON en la primera apertura, los saldos separados y el bloqueo previo a confirmar. Las pruebas de agenda usaron fechas simuladas.
 

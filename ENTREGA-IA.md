@@ -1,12 +1,25 @@
 # Hormiga IA · Continuidad para desarrollo
 
-Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.9. La rama sigue en desarrollo. No hay autorización de despliegue.
+Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.10 · SQLite v12. Desarrollo detenido para auditoría de ChatGPT. Sin merge a main ni despliegue.
+
+## Alcance de la auditoría
+
+Compará `534bfc5` con la punta de `docs/plan-v0.9`. Alpha.10 actualiza versiones y documentación. El último cambio funcional es `920c5f1`.
+
+| Commit | Revisión sugerida |
+|---|---|
+| `fef4511` | Aislamiento por hogar y usuario, cola tras reconexión, favoritos sin importe e idempotencia. |
+| `6fb7a30` | Validación del [contrato JSON](docs/IMPORTACION_IA.md), signos, duplicados, conservación de la fuente y conciliación por moneda. |
+| `2b7d4e8` | Consultas de solo lectura, correspondencia entre cifras y movimientos, agenda optativa y un informe por usuario y fecha argentina. |
+| `920c5f1` | Borrador del formulario manual, fuente visible al importar y preguntas de seguimiento por mes o moneda. |
+
+El primer paso es auditar y reportar hallazgos. Esperá indicaciones de David antes de implementar más cambios.
 
 ## Cómo retomar
 
-1. Revisá [AGENTS.md](AGENTS.md), el contexto privado local si está disponible y el estado de Git. No subas archivos privados. En un clon remoto, el contexto local no forma parte del repositorio.
+1. Revisá el estado de Git y, si están disponibles en el entorno local, las instrucciones de AGENTS.md y el contexto privado. No subas archivos privados. En un clon remoto, el contexto local no forma parte del repositorio.
 2. Leé [Hormiga IA](docs/HORMIGA_IA.md), que tiene prioridad sobre el [plan técnico original](docs/PLAN_V0.9.md). El [backlog](docs/BACKLOG.md) registra el avance real y cómo probarlo.
-3. Continuá en esta rama. Consultá a David antes de decisiones funcionales importantes, costos o servicios externos, eliminación de datos y despliegues. Las autorizaciones históricas de abajo corresponden exclusivamente a versiones anteriores.
+3. Cuando David reanude el desarrollo, continuá en esta rama. Consultá a David antes de decisiones funcionales importantes, costos o servicios externos, eliminación de datos y despliegues. Las autorizaciones históricas de abajo corresponden exclusivamente a versiones anteriores.
 
 ## Qué funciona
 
@@ -14,7 +27,7 @@ Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.9. La ra
 - [Carga manual](web/src/components/QuickAdd.tsx) y [borradores de texto](web/src/components/TextCapture.tsx). El [intérprete local](web/src/lib/capture.ts) usa reglas acotadas. El dictado depende del teclado. No se conectó un proveedor de IA.
 - [Confirmación](server/src/routes/capture.ts) atómica por lote con clave de operación. El usuario confirma explícitamente. La tarjeta «Hormiga hoy» muestra cifras de la vista actual. [Consultas e informes](server/src/assistant/) funcionan mediante reglas locales y el motor mensual. El informe es optativo por usuario y se genera en el servidor.
 
-## Próximo trabajo recomendado
+## Pendientes después de la auditoría
 
 La carga rápida y por texto guarda borradores y favoritos en el dispositivo. El botón + conserva un borrador manual. [Importación JSON](docs/IMPORTACION_IA.md) admite documentos del esquema v1, con validación, fuente preservada y conciliación. Verificá en Android la recuperación con red intermitente y varias pestañas. Después ampliá preguntas, cobertura y avisos según el backlog. Consultá antes de habilitar canales externos.
 
@@ -24,7 +37,7 @@ La carga rápida y por texto guarda borradores y favoritos en el dispositivo. El
 
 Con Node ≥22.13.0, ejecutá en `server/` los comandos `npm run typecheck`, `npm test` y `npm run build`. En `web/` ejecutá `npm test` y `npm run build` con `APP_BASE=hormiga`. Sincronizá ambas versiones y lockfiles con cada cambio.
 
-En alpha.9 pasaron 160 pruebas del servidor y 7 web, typecheck y ambos builds. Se verificaron la restauración sintética v9 y el recorrido de carga hasta el editor en navegador. Quedan pendientes el ensayo con copia autorizada y la prueba real en Android.
+En alpha.10, con Node 22.23.2 y `APP_BASE=hormiga`, pasaron 160 pruebas de servidor y 7 de web, sin fallos, cancelaciones ni omisiones. Pasaron el typecheck y la compilación de ambos proyectos. La compilación web generó la PWA. En la etapa funcional anterior se verificaron la restauración sintética v9 y el recorrido de carga hasta el editor en navegador. Quedan pendientes el ensayo con copia autorizada y la prueba real en Android.
 
 ---
 
