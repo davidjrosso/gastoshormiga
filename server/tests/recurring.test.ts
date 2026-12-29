@@ -10,8 +10,18 @@ import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { makeHousehold, setRate, sqlite, thisPeriod, type Fixture } from './harness.js';
-import { generateRecurring } from '../src/routes/recurring.js';
+import { confirmFixed,recurringRoutes } from '../src/routes/recurring.js';
 
+import {plans} from '../src/analytics/cashflow.js';
+import {createHash} from 'node:crypto';
+import {periodRange} from '../src/lib/money.js';
+import {makeSession} from './harness.js';
+
+function generateRecurring(home:string,period:string,user:string){
+  const today=periodRange(thisPeriod()).end;
+  const item=plans(home,period,'ARS',today)[0];
+  return item?Number(confirmFixed(home,user,period,'ARS',createHash('sha256').update(JSON.stringify(item)).digest('hex'),today)):0;
+}
 const BLUE = 145_000;    // $1.450 por USD
 const OFICIAL = 100_000; // $1.000 por USD
 
@@ -126,3 +136,35 @@ describe('generateRecurring', () => {
     assert.equal(date, `${thisPeriod()}-${String(ultimoDia).padStart(2, '0')}`);
   });
 });
+
+import {cashflow} from '../src/analytics/cashflow.js';
+import {addTx} from './harness.js';
+import {spending,spendingQuery} from '../src/analytics/spending.js';
+it('apertura sin altas, confirmación individual y corte de acumulados',async()=>{
+    const f=makeHousehold(),home=f.householdId;
+    const id=addRule(f);
+    sqlite.prepare('UPDATE recurring_rules SET day_of_month=15 WHERE id=?').run(id);
+    const headers={cookie:'hormiga_session='+makeSession(f.userId),'Content-Type':'application/json'};
+    const res=await recurringRoutes.request('/generate',{method:'POST',headers});
+    assert.equal(res.status,200);
+    assert.equal(generatedTx(home).length,0);
+    const period='2026-11',today='2026-11-09';
+    addTx(f,{date:'2026-11-02',amountMinor:200});
+    addTx(f,{date:'2026-11-04',amountMinor:700,type:'ingreso'});
+    addTx(f,{date:'2026-11-11',amountMinor:500});
+    const state=cashflow(home,period,'ARS',today);
+    assert.equal(state.income,700);assert.equal(state.spent,200);assert.equal(state.scheduled,500);
+    const stamp=createHash('sha256').update(JSON.stringify(state.fixed[0])).digest('hex');
+    assert.equal(confirmFixed(home,f.userId,period,'ARS',stamp,today),false);
+    assert.equal(confirmFixed(home,f.userId,period,'ARS',stamp,'2026-11-15'),true);
+    assert.equal(confirmFixed(home,f.userId,period,'ARS',stamp,'2026-11-15'),false);
+    assert.equal(cashflow(home,period,'ARS','2026-11-16').spent,70000700);
+    const q=spendingQuery.parse({period,currency:'ARS',basis:'booked',groupBy:'category'});
+    assert.equal(spending(home,q,today).totalMinor,200);
+    const old=addTx(f,{date:'2026-10-01',amountMinor:3100});
+    sqlite.prepare('UPDATE transactions SET recurring_rule_id=? WHERE id=?').run(id,old);
+    const prior=cashflow(home,'2026-10','ARS',today);
+    assert.equal(prior.spent,0);assert.equal(prior.fixed[0].legacy,1);
+    assert.equal(confirmFixed(home,f.userId,'2026-10','ARS',createHash('sha256').update(JSON.stringify(prior.fixed[0])).digest('hex'),today),true);
+    assert.equal(cashflow(home,'2026-10','ARS',today).spent,3100);
+  });

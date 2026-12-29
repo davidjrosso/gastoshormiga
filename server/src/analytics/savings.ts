@@ -40,7 +40,7 @@ export function accountBalances(householdId: string): AccountBalance[] {
         COALESCE(SUM(CASE WHEN type = 'gasto'          AND account_id    = ? THEN amount_minor    END), 0) AS expense,
         COALESCE(SUM(CASE WHEN type = 'transferencia'  AND account_id    = ? THEN amount_minor    END), 0) AS out,
         COALESCE(SUM(CASE WHEN type = 'transferencia'  AND to_account_id = ? THEN amount_to_minor END), 0) AS incoming
-       FROM transactions WHERE household_id = ?`,
+       FROM effective_transactions WHERE household_id = ?`,
   );
 
   return accounts.map((a) => {
@@ -94,7 +94,7 @@ export function savingsSummary(householdId: string, rateType: RateType = 'blue')
     .prepare(
       `SELECT COALESCE(SUM(amount_minor), 0)    AS ars,
               COALESCE(SUM(amount_to_minor), 0) AS usd
-         FROM transactions
+         FROM effective_transactions
         WHERE household_id = ?
           AND type = 'transferencia'
           AND currency = 'ARS'
@@ -157,7 +157,7 @@ export function usdBoughtInPeriod(householdId: string, period: string): { usdCen
     .prepare(
       `SELECT COALESCE(SUM(amount_to_minor), 0) AS usd,
               COALESCE(SUM(amount_minor), 0)    AS ars
-         FROM transactions
+         FROM effective_transactions
         WHERE household_id = ?
           AND type = 'transferencia'
           AND currency = 'ARS' AND currency_to = 'USD'

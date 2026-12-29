@@ -1,5 +1,7 @@
 # hormiga
 
+**0.9.0-beta.1 · SQLite v15** · Para la instalación privada con HTTPS, respaldo y restauración usá [PILOTO](docs/PILOTO.md). Consultá el [estado vigente](docs/BACKLOG.md) antes de usar las instrucciones históricas de desarrollo.
+
 Control de la economía del hogar para dos personas, pensado para Argentina.
 
 Lleva los gastos del día a día y los fijos, los ingresos, y el ahorro en
@@ -30,7 +32,7 @@ hormiga/
 
 **Por qué SQLite y no Postgres.** Para dos usuarios, Postgres es sobreingeniería
 que cuesta RAM en un VPS compartido con otras apps, agrega un servicio más para
-mantener y complica el backup. Con SQLite el backup es copiar un archivo.
+mantener y complica el backup. El piloto utiliza la API de respaldo consistente de SQLite.
 El ORM es Drizzle, así que si algún día hace falta migrar, el camino existe.
 
 ---

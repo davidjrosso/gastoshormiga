@@ -5,8 +5,7 @@ import { api, type Account, type Category, type RecurringRule } from '../lib/api
 import { money, moneyShort } from '../lib/format';
 
 /**
- * Gastos fijos. Una regla acá genera automáticamente la transacción del mes,
- * así que el alquiler no depende de que alguien se acuerde de anotarlo.
+ * Cada regla genera una previsión. La confirmación se hace en Análisis.
  */
 export default function Fijos() {
   const [rules, setRules] = useState<RecurringRule[]>([]);
@@ -44,6 +43,7 @@ export default function Fijos() {
     try {
       await api.createRecurring({
         description,
+        currency:accounts.find(a=>a.accountId===accountId)!.currency,
         amount,
         accountId,
         categoryId: categoryId || null,
@@ -87,7 +87,7 @@ export default function Fijos() {
       <header className="px-1 pt-2">
         <h1 className="text-lg font-bold">Gastos fijos</h1>
         <p className="text-sm text-ink-mute dark:text-slate-400">
-          Se cargan solos cada mes. No hace falta acordarse.
+          Se muestran como previstos. Confirmá cada pago desde Análisis cuando lo hayas realizado.
         </p>
       </header>
 

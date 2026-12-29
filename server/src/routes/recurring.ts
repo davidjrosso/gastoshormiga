@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireAuth, type AppEnv } from '../auth.js';
-import { db } from '../db/index.js';
+import { db,sqlite } from '../db/index.js';
 import { recurringRules, transactions } from '../db/schema.js';
 import { getRateForDate, householdRateType } from '../fx/rates.js';
 import { parseAmountToMinor, todayISO } from '../lib/money.js';
@@ -11,67 +11,63 @@ import { parseAmountToMinor, todayISO } from '../lib/money.js';
 export const recurringRoutes = new Hono<AppEnv>();
 recurringRoutes.use('*', requireAuth);
 
-/**
- * Materializa los gastos fijos del período.
- *
- * `lastGeneratedPeriod` es lo que hace esto idempotente: podés llamarlo diez
- * veces en el mismo mes y genera una sola transacción por regla. Importa
- * porque se dispara solo al abrir la app, y la app se abre muchas veces.
- */
-export function generateRecurring(householdId: string, period: string, userId?: string): number {
-  const rules = db
-    .select()
-    .from(recurringRules)
-    .where(and(eq(recurringRules.householdId, householdId), eq(recurringRules.active, true)))
-    .all();
+import {cashflow,plans,type Planned} from '../analytics/cashflow.js';
+import {checkImported,ImportedMatch} from '../statements/reverse.js';
+import {createHash} from 'node:crypto';
 
-  let created = 0;
-  // Se resuelve una vez por corrida y no por regla: es la misma consulta para
-  // todas, y el hogar no cambia de cotización en medio del bucle.
-  const rateType = householdRateType(householdId);
+const stamp=(p:Planned)=>createHash('sha256').update(JSON.stringify(p)).digest('hex');
+const amount=z.union([z.string(),z.number()]).transform((value,ctx)=>{
+  try{
+    const n=parseAmountToMinor(value);
+    if(n>0&&Number.isSafeInteger(n))return n;
+  }catch{}
+  ctx.addIssue({code:z.ZodIssueCode.custom,message:'Indicá un importe positivo válido.'});
+  return z.NEVER;
+});
+const month=z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/);
+recurringRoutes.get('/cashflow',c=>{
+  const q=z.object({period:month,currency:z.enum(['ARS','USD'])}).safeParse(c.req.query());
+  if(!q.success)return c.json({error:'Mes o moneda inválida.'},400);
+  const data=cashflow(c.get('user').householdId,q.data.period,q.data.currency);
+  return c.json({...data,fixed:data.fixed.map(p=>({...p,stamp:stamp(p)}))});
+});
 
-  for (const rule of rules) {
-    if(referenceError(householdId,rule))continue;
-    if (rule.lastGeneratedPeriod === period) continue;
-    // No adelantamos meses futuros.
-    if (period > todayISO().slice(0, 7)) continue;
-
-    const [year, month] = period.split('-').map(Number);
-    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    // Si la regla cae el 31 y el mes tiene 30, se ancla al último día.
-    const day = Math.min(rule.dayOfMonth, daysInMonth);
-    const date = `${period}-${String(day).padStart(2, '0')}`;
-
-    db.transaction((tx) => {
-      tx.insert(transactions)
-        .values({
-          householdId,
-          type: 'gasto',
-          date,
-          accountId: rule.accountId,
-          amountMinor: rule.amountMinor,
-          currency: rule.currency,
-          categoryId: rule.categoryId,
-          merchantId: rule.merchantId,
-          note: rule.description,
-          recurringRuleId: rule.id,
-          paidByUserId: rule.paidByUserId,
-          createdByUserId: userId ?? null,
-          usdRateMinor: getRateForDate(rateType, date),
-        })
-        .run();
-
-      tx.update(recurringRules)
-        .set({ lastGeneratedPeriod: period })
-        .where(eq(recurringRules.id, rule.id))
-        .run();
-    });
-
-    created++;
-  }
-
-  return created;
+export function confirmFixed(home:string,user:string,period:string,currency:string,expected:string,today=todayISO(),decision?:string){
+  return sqlite.transaction(()=>{
+    const p=plans(home,period,currency,today).find(item=>stamp(item)===expected);
+    if(!p || p.date>today || referenceError(home,p) || p.amountMinor<=0)return false;
+    checkImported(home,p,decision);
+    let id=p.id;
+    if(!p.legacy){
+      const rule=db.select().from(recurringRules).where(and(eq(recurringRules.id,p.id),eq(recurringRules.householdId,home))).get();
+      if(!rule)return false;
+      id=db.insert(transactions).values({
+        householdId:home,type:'gasto',date:p.date,accountId:p.accountId,amountMinor:p.amountMinor,
+        currency:p.currency,categoryId:p.categoryId,merchantId:rule.merchantId,note:p.description,
+        recurringRuleId:p.id,paidByUserId:p.paidByUserId,createdByUserId:user,
+        usdRateMinor:getRateForDate(householdRateType(home),p.date),
+      }).returning().get().id;
+      db.update(recurringRules).set({lastGeneratedPeriod:period}).where(eq(recurringRules.id,p.id)).run();
+    }
+    sqlite.prepare('INSERT INTO fixed_confirmations VALUES(?,?,?)').run(id,user,Date.now());
+    return true;
+  }).immediate();
 }
+recurringRoutes.post('/confirm',async c=>{
+  const user=c.get('user');
+  const body=z.object({period:month,currency:z.enum(['ARS','USD']),expectedUser:z.string(),
+    stamp:z.string().length(64),decision:z.string().length(64).optional()}).strict().safeParse(await c.req.json().catch(()=>null));
+  if(!body.success || body.data.expectedUser!==user.id)return c.json({error:'Revisá los datos y la sesión.'},400);
+  try{
+    const {period,currency,stamp,decision}=body.data;
+    if(!confirmFixed(user.householdId,user.id,period,currency,stamp,todayISO(),decision))
+      return c.json({error:'El pago cambió, ya fue registrado o todavía es futuro. Actualizá la vista.'},409);
+    return c.json({ok:true});
+  }catch(e){
+    if(e instanceof ImportedMatch)return c.json({error:e.message,token:e.token,matches:e.matches},409);
+    throw e;
+  }
+});
 
 recurringRoutes.get('/', (c) => {
   const user = c.get('user');
@@ -88,8 +84,8 @@ recurringRoutes.post('/', async (c) => {
   const user = c.get('user');
   const parsed = z
     .object({
-      description: z.string().min(1),
-      amount: z.union([z.string(), z.number()]),
+      description: z.string().trim().min(1).max(160),
+      amount,
       currency: z.enum(['ARS', 'USD']).default('ARS'),
       accountId: z.string(),
       categoryId: z.string().nullable().optional(),
@@ -106,7 +102,7 @@ recurringRoutes.post('/', async (c) => {
     .values({
       householdId: user.householdId,
       description: parsed.data.description,
-      amountMinor: Math.abs(parseAmountToMinor(parsed.data.amount)),
+      amountMinor: parsed.data.amount,
       currency: parsed.data.currency,
       accountId: parsed.data.accountId,
       categoryId: parsed.data.categoryId ?? null,
@@ -121,15 +117,19 @@ recurringRoutes.post('/', async (c) => {
 
 recurringRoutes.patch('/:id', async (c) => {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => ({}));
+  const parsed=z.object({
+    description:z.string().trim().min(1).max(160),amount,dayOfMonth:z.number().int().min(1).max(31),
+    active:z.boolean(),categoryId:z.string().nullable(),paidByUserId:z.string().nullable(),
+  }).partial().strict().safeParse(await c.req.json().catch(()=>null));
+  if(!parsed.success)return c.json({error:'Datos del fijo inválidos.'},400);
+  const body=parsed.data;
   const current=db.select().from(recurringRules).where(and(eq(recurringRules.id,c.req.param('id')),eq(recurringRules.householdId,user.householdId))).get();
   if(!current)return c.json({error:'No encontrada'},404);
-  if(body.accountId!==undefined || body.currency!==undefined)return c.json({error:'Cuenta y moneda no son editables.'},400);
   const problem=referenceError(user.householdId,{...current,categoryId:body.categoryId,paidByUserId:body.paidByUserId});
   if(problem)return c.json({error:problem},400);
   const updates: Record<string, unknown> = {};
   if (body.description != null) updates.description = body.description;
-  if (body.amount != null) updates.amountMinor = Math.abs(parseAmountToMinor(body.amount));
+  if (body.amount != null) updates.amountMinor = body.amount;
   if (body.dayOfMonth != null) updates.dayOfMonth = body.dayOfMonth;
   if (body.active != null) updates.active = Boolean(body.active);
   if (body.categoryId !== undefined) updates.categoryId = body.categoryId;
@@ -167,10 +167,5 @@ recurringRoutes.delete('/:id', (c) => {
   return c.json({ ok: true });
 });
 
-/** Fuerza la generación del mes actual. La app lo llama al abrir. */
-recurringRoutes.post('/generate', (c) => {
-  const user = c.get('user');
-  const period = c.req.query('period') ?? todayISO().slice(0, 7);
-  const created = generateRecurring(user.householdId, period, user.id);
-  return c.json({ created, period });
-});
+// Older clients call this route on startup. Never authorize a payment implicitly.
+recurringRoutes.post('/generate', c=>c.json({created:0,period:todayISO().slice(0,7)}));

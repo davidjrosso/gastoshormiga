@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRefresh } from '../App';
+import FlowPanel from '../components/FlowPanel';
 import Assistant from '../components/Assistant';
 import TextCapture from '../components/TextCapture';
 import EditTransaction from '../components/EditTransaction';
@@ -93,6 +94,7 @@ export default function Dashboard({assistant=false}:{assistant?:boolean}) {
         <option value="booked">Por imputación</option><option value="consumed">Compra sin cuotas</option>
       </select>
     </div>
+    {!assistant && !filters.length && !pending && basis==='booked' && <FlowPanel currency={currency} period={period}/>}
     {(filters.length>0 || pending) && <nav aria-label="Filtros activos" className="flex flex-wrap gap-2">
       <button onClick={()=>reset()} className="chip underline">Todo el mes</button>
       {pending && <button className="chip bg-amber-100 text-amber-900" onClick={()=>change({pending:false})}>Por revisar ×</button>}

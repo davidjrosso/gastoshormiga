@@ -74,7 +74,7 @@ function avgMonthlyIncomeMinor(householdId: string, startDate: string, endDate: 
   const row = sqlite
     .prepare(
       `SELECT COALESCE(SUM(amount_minor), 0) AS total
-         FROM transactions
+         FROM effective_transactions
         WHERE household_id = ?
           AND type = 'ingreso'
           AND date BETWEEN ? AND ?`,
@@ -87,7 +87,7 @@ function avgMonthlyIncomeMinor(householdId: string, startDate: string, endDate: 
 function medianExpenseMinor(householdId: string, startDate: string, endDate: string): number {
   const rows = sqlite
     .prepare(
-      `SELECT amount_minor FROM transactions t
+      `SELECT amount_minor FROM effective_transactions t
         WHERE household_id = ? AND type = 'gasto' AND date BETWEEN ? AND ? AND ${habitualExpenseSql}
         ORDER BY amount_minor`,
     )
@@ -121,7 +121,7 @@ export function detectHormiga(householdId: string, months = 3): HormigaItem[] {
     .prepare(
       `SELECT t.id, t.date, t.amount_minor, t.currency, t.usd_rate_minor,
               t.merchant_id, m.name AS merchant_name, c.name AS category_name
-         FROM transactions t
+         FROM effective_transactions t
          LEFT JOIN merchants  m ON m.id = t.merchant_id
          LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.household_id = ?
@@ -230,7 +230,7 @@ export function detectSubscriptions(householdId: string, months = 6): Subscripti
               t.merchant_id, t.recurring_rule_id,
               m.name AS merchant_name, c.name AS category_name,
               COALESCE(c.is_fixed, 0) AS is_fixed
-         FROM transactions t
+         FROM effective_transactions t
          LEFT JOIN merchants  m ON m.id = t.merchant_id
          LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.household_id = ?
@@ -343,7 +343,7 @@ export function monthlySummary(householdId: string, period: string): MonthlySumm
     .prepare(
       `SELECT t.type, t.amount_minor, t.currency, t.usd_rate_minor, ${habitualExpenseSql} AS habitual,
               COALESCE(c.is_fixed, 0) AS is_fixed
-         FROM transactions t
+         FROM effective_transactions t
          LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.household_id = ?
           AND t.date BETWEEN ? AND ?
@@ -435,7 +435,7 @@ export function spendByMember(householdId: string, period: string): MemberSpend[
               COALESCE(SUM(CASE WHEN type = 'gasto'   THEN amount_minor END), 0) AS expense,
               COALESCE(SUM(CASE WHEN type = 'ingreso' THEN amount_minor END), 0) AS income,
               COUNT(*) AS n
-         FROM transactions
+         FROM effective_transactions
         WHERE household_id = ?
           AND date BETWEEN ? AND ?
           AND type IN ('gasto', 'ingreso')
@@ -481,7 +481,7 @@ export function categoryTrends(householdId: string, period: string, monthsBack =
   const { start, end } = periodRange(period);
   // Un mes cuenta si hay gastos del hogar, aunque esta categoría tenga cero.
   const baselinePeriods = (sqlite.prepare(
-    `SELECT DISTINCT substr(date,1,7) AS period FROM transactions
+    `SELECT DISTINCT substr(date,1,7) AS period FROM effective_transactions
       WHERE household_id=? AND type='gasto' AND date < ?
       ORDER BY period DESC LIMIT ?`,
   ).all(householdId, start, monthsBack) as { period: string }[]).map(r => r.period);
@@ -495,7 +495,7 @@ export function categoryTrends(householdId: string, period: string, monthsBack =
               COALESCE(c.color, '#64748b')      AS color,
               SUM(t.amount_minor)               AS total,
               SUM(CASE WHEN ${habitualExpenseSql} THEN t.amount_minor ELSE 0 END) AS habitual
-         FROM transactions t
+         FROM effective_transactions t
          LEFT JOIN categories c ON c.id = t.category_id
         WHERE t.household_id = ? AND t.type = 'gasto' AND t.date BETWEEN ? AND ?
         GROUP BY t.category_id`,
@@ -507,7 +507,7 @@ export function categoryTrends(householdId: string, period: string, monthsBack =
   const baseline = sqlite
     .prepare(
       `SELECT t.category_id, SUM(t.amount_minor) AS total
-         FROM transactions t
+         FROM effective_transactions t
         WHERE t.household_id = ? AND t.type = 'gasto' AND substr(t.date,1,7) IN (${placeholders}) AND ${habitualExpenseSql}
         GROUP BY t.category_id`,
     )
@@ -524,7 +524,7 @@ export function categoryTrends(householdId: string, period: string, monthsBack =
   const baselineIncome = (() => {
     const row = sqlite
       .prepare(
-        `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM transactions
+        `SELECT COALESCE(SUM(amount_minor), 0) AS total FROM effective_transactions
           WHERE household_id = ? AND type = 'ingreso' AND substr(date,1,7) IN (${placeholders})`,
       )
       .get(householdId, ...baselinePeriods) as { total: number };

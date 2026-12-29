@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { sqlite } from './db/index.js';
 import { installmentEventKeys, purchaseKey, habitualExpenseSql } from './events.js';
-import { normalizeMerchantName, periodRange } from './lib/money.js';
+import { normalizeMerchantName, periodRange, todayISO } from './lib/money.js';
 import type { LedgerLine, StatementDocument } from './statements/model.js';
 
 const label = z.string().trim().max(160);
@@ -96,20 +96,20 @@ export function expenseOptions(household: string) {
     recipients: [...recipients].sort((a,b) => a.localeCompare(b,'es')) };
 }
 
-export function expenseOverview(household: string, period: string, currency: 'ARS' | 'USD', basis: 'booked' | 'consumed') {
+export function expenseItems(household: string, period: string, currency: 'ARS' | 'USD', basis: 'booked' | 'consumed',asOf=todayISO()) {
   const { start, end } = periodRange(period);
   const rows = sqlite.prepare(`SELECT t.id,t.account_id AS accountId,t.date,t.amount_minor AS amountMinor,t.category_id AS categoryId,
     c.name AS categoryName,m.name AS merchantName,t.paid_by_user_id AS paidByUserId,u.display_name AS paidByName,
     m.id AS merchantId,d.data_json,t.recurring_rule_id AS fixedId,
     l.line_id,l.statement_id AS statementId,${habitualExpenseSql} AS habitual
-    FROM transactions t LEFT JOIN categories c ON c.id=t.category_id AND c.household_id=t.household_id
+    FROM confirmed_transactions t LEFT JOIN categories c ON c.id=t.category_id AND c.household_id=t.household_id
     LEFT JOIN merchants m ON m.id=t.merchant_id AND m.household_id=t.household_id
     LEFT JOIN users u ON u.id=t.paid_by_user_id AND u.household_id=t.household_id
     LEFT JOIN card_movement_links l ON l.transaction_id=t.id
     LEFT JOIN expense_details d ON d.transaction_id=t.id
-    WHERE t.household_id=? AND t.type='gasto' AND t.currency=?
+    WHERE t.household_id=? AND t.type='gasto' AND t.currency=? AND t.date<=?
     AND ${basis==='booked'?'t.date BETWEEN ? AND ?':'(t.date BETWEEN ? AND ? OR l.transaction_id IS NOT NULL)'}
-    ORDER BY t.date DESC,t.id`).all(household, currency,start,end) as {
+    ORDER BY t.date DESC,t.id`).all(household, currency,asOf,start,end) as {
       id: string; accountId:string; date: string; amountMinor: number; categoryId: string | null; categoryName: string | null;
       merchantName: string | null; paidByUserId: string | null; paidByName: string | null;
       line_id: string | null; statementId: string | null; merchantId: string | null; fixedId: string | null; data_json: string | null; habitual: number;
@@ -135,7 +135,7 @@ export function expenseOverview(household: string, period: string, currency: 'AR
       return [];
     }
     const date = basis === 'consumed' && line?.kind === 'consumo' ? line.date : t.date;
-    if (date < start || date > end) return [];
+    if (date < start || date > end || date>asOf) return [];
     const d: ExpenseDetails = t.data_json ? JSON.parse(t.data_json) : suggestedDetails(t.categoryId,t.categoryName,t.merchantName);
     const parts = d.parts.length ? d.parts : [{ ...d, amountMinor: t.amountMinor }];
     return parts.map(p => {
@@ -157,6 +157,11 @@ export function expenseOverview(household: string, period: string, currency: 'AR
       paidBy: t.paidByName ?? 'Sin asignar', habitual: !!t.habitual };
     });
   });
+  return {items,excludedInstallments};
+}
+export function expenseOverview(household:string,period:string,currency:'ARS'|'USD',basis:'booked'|'consumed',asOf=todayISO()){
+  const {items,excludedInstallments}=expenseItems(household,period,currency,basis,asOf);
+  const {start,end}=periodRange(period);
   const group = (field: 'concept' | 'recipient' | 'categoryName' | 'paidBy', habitualOnly = false) => {
     const groups = new Map<string, { name: string; amountMinor: number; ids: Set<string> }>();
     for (const item of items) {
@@ -171,12 +176,12 @@ export function expenseOverview(household: string, period: string, currency: 'AR
   const coverage = sqlite.prepare(`SELECT substr(t.date,1,7) AS period,
     SUM(CASE WHEN l.transaction_id IS NULL THEN 1 ELSE 0 END) AS manual,
     SUM(CASE WHEN l.transaction_id IS NOT NULL THEN 1 ELSE 0 END) AS card
-    FROM transactions t LEFT JOIN card_movement_links l ON l.transaction_id=t.id
-    WHERE t.household_id=? AND t.type='gasto' AND t.date<=? GROUP BY 1 ORDER BY 1 DESC LIMIT 4`).all(household,end);
+    FROM confirmed_transactions t LEFT JOIN card_movement_links l ON l.transaction_id=t.id
+    WHERE t.household_id=? AND t.type='gasto' AND t.date<=? GROUP BY 1 ORDER BY 1 DESC LIMIT 4`).all(household,end<asOf?end:asOf);
   const balances = sqlite.prepare(`SELECT currency,
     SUM(CASE WHEN type='ingreso' THEN amount_minor ELSE 0 END) AS incomeMinor,
     SUM(CASE WHEN type='gasto' THEN amount_minor ELSE 0 END) AS expenseMinor
-    FROM transactions WHERE household_id=? AND date BETWEEN ? AND ? AND type IN ('gasto','ingreso') GROUP BY currency`).all(household,start,end);
+    FROM confirmed_transactions WHERE household_id=? AND date BETWEEN ? AND ? AND type IN ('gasto','ingreso') GROUP BY currency`).all(household,start,end<asOf?end:asOf);
   return { period,currency,basis,items, totalMinor: items.reduce((s,i) => s+i.amountMinor,0),
     count: new Set(items.map(i => i.transactionId)).size,
     pending: new Set(items.filter(i => i.needsReview).map(i => i.transactionId)).size,

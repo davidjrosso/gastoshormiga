@@ -42,7 +42,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
       for(const entry of entries){
         if(!entry.confirmed || !active)continue;
         try {
-          await confirmEntry(store,entry,me!.user.id);
+          await confirmEntry(store,entry,me!.user.id,false);
           if(!active)return;
 
           setSaved(store.list());

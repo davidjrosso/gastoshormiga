@@ -16,7 +16,7 @@ eventRoutes.get('/', c => {
     COALESCE(SUM(CASE WHEN t.currency='ARS' THEN t.amount_minor ELSE 0 END),0) AS arsMinor,
     COALESCE(SUM(CASE WHEN t.currency='USD' THEN t.amount_minor ELSE 0 END),0) AS usdCents
     FROM events e LEFT JOIN event_transactions et ON et.event_id=e.id
-    LEFT JOIN transactions t ON t.id=et.transaction_id AND t.household_id=e.household_id AND t.type='gasto'
+    LEFT JOIN effective_transactions t ON t.id=et.transaction_id AND t.household_id=e.household_id AND t.type='gasto'
     WHERE e.household_id=? GROUP BY e.id ORDER BY e.archived,e.created_at DESC,e.id`)
     .all(c.get('user').householdId) as { extraordinary: number; archived: number }[];
   return c.json(rows.map(r => ({ ...r, extraordinary: !!r.extraordinary, archived: !!r.archived })));

@@ -5,7 +5,7 @@ export type ManualDraft = {
   operationId:string; expense:ExpenseDetails; amount:string; date:string;
   accountId:string; merchantName:string; eventId:string|null; paidByUserId:string; note:string;
 };
-export type Entry = {id:string; text:string; rows:Draft[]; confirmed?:Confirmation[]};
+export type Entry = {id:string; text:string; rows:Draft[]; decisions?:string[]; confirmed?:Confirmation[]};
 type Catalog = {accounts:Omit<Account,'balanceMinor'>[]; categories:Category[]};
 export type Favorite = Pick<Draft,'concept'|'merchant'|'recipient'|'categoryId'|'accountId'>;
 

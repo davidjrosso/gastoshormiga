@@ -1,8 +1,8 @@
 import type {Evidence,Report} from '../lib/api';
 import {money} from '../lib/format';
 
-export default function PeriodAnswer({data:r,verify,open,busy}:{
-  data:Report;verify:()=>void;open:(id:string)=>void;busy:boolean;
+export default function PeriodAnswer({data:r,verify,open,busy,turn}:{
+  turn:(page:number)=>void;data:Report;verify:()=>void;open:(id:string)=>void;busy:boolean;
 }){
   const {from,to,currency,scope}=r.query;
   const amount=(n:number)=>money(n,currency);
@@ -19,9 +19,15 @@ export default function PeriodAnswer({data:r,verify,open,busy}:{
       {r.reason.startsWith('Verificá')&&<button className="btn-primary" disabled={busy} onClick={verify}>Verifiqué que ambos períodos están completos · Comparar</button>}
     </>:<p>Anterior {amount(r.previous)} · Diferencia {amount(r.total-r.previous)}. Rubros ordenados por aporte al cambio, sin ajuste por inflación.</p>}
     {!!r.missing&&<p>En ambas ventanas hay {r.missing} movimientos con partes sin destinatario verificado. Esas partes solo integran «Todos».</p>}
+    {r.pages>1&&<div className="flex flex-wrap items-center justify-between gap-2">
+      <button className="underline" disabled={busy||r.page===0} onClick={()=>turn(r.page-1)}>Anterior</button>
+      <span>Evidencia {r.page+1} de {r.pages}</span>
+      <button className="underline" disabled={busy||r.page+1>=r.pages} onClick={()=>turn(r.page+1)}>Siguiente</button>
+    </div>}
     {r.categories.map((g,i)=><details key={i}>
       <summary className="cursor-pointer py-1 font-semibold">{g.name} · {amount(g.total)} {g.delta!==null&&' · Cambio '+amount(g.delta)}</summary>
       {g.months.map(m=><p key={m.month}>{m.month} · {amount(m.total)}</p>)}
+      {!g.current.length&&!g.previous.length&&<p>Detalle en otra página de evidencia.</p>}
       {details(g.current)}
       {!!g.previous.length&&<details><summary>Referencia</summary>{details(g.previous)}</details>}
     </details>)}

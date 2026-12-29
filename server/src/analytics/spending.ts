@@ -37,7 +37,7 @@ function sum(items: Item[]) {
 
 // Los filtros se aplican a las partes. La paginación nunca divide un movimiento.
 export function spending(home:string, query:z.infer<typeof spendingQuery>, today=todayISO()) {
-  return groupSpending(expenseOverview(home,query.period,query.currency,query.basis),query,today);
+  return groupSpending(expenseOverview(home,query.period,query.currency,query.basis,today),query,today);
 }
 
 export function groupSpending(overview:ReturnType<typeof expenseOverview>,query:z.infer<typeof spendingQuery>,today:string) {

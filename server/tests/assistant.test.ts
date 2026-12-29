@@ -56,3 +56,15 @@ test('A07–09 informes optativos por usuario y día argentino, sin duplicar ni 
   const check=await assistantRoutes.request('/checkin',{method:'POST',headers,body:JSON.stringify({day,checked:true})});
   assert.equal((await check.json() as {checked:boolean}).checked,true);
 });
+
+test('Al recuperar informes no se adelantan compras del mismo mes',()=>{
+  const f=makeHousehold();
+  sqlite.prepare('INSERT INTO assistant_preferences(user_id,enabled,at_time,updated_at,next_day) VALUES (?,1,?,?,?)')
+    .run(f.userId,'20:30',0,'2026-11-03');
+  addTx(f,{date:'2026-11-02',amountMinor:40});
+  addTx(f,{date:'2026-11-04',amountMinor:80});
+  const now=new Date('2026-11-05T01:00:00Z');
+  runDaily(now);
+  const rows=dailyStatus(f.householdId,f.userId,now).reports;
+  assert.deepEqual(rows.map(r=>[r.day,r.facts[0].totalMinor]),[['2026-11-04',120],['2026-11-03',40]]);
+});

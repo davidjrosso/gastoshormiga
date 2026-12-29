@@ -36,7 +36,9 @@ export function resolveMerchant(householdId: string, name: string | undefined | 
     .all()[0].id;
 }
 
+import {checkImported,ImportedMatch} from '../statements/reverse.js';
 const createSchema = z.object({
+  decision:z.string().length(64).optional(),
   operationId:z.string().uuid().optional(),
   expectedUser:z.string().optional(),
   expense: expenseSchema.optional(),
@@ -134,6 +136,7 @@ transactionRoutes.post('/', async (c) => {
 
   const op=d.operationId ? 'manual:'+d.operationId : null;
   const hash=createHash('sha256').update(JSON.stringify(d)).digest('hex');
+  try {
   const row = sqlite.transaction(() => {
   if(op){
     if(sqlite.prepare('SELECT 1 FROM capture_receipts WHERE household_id=? AND user_id=? AND operation_id=?')
@@ -146,6 +149,7 @@ transactionRoutes.post('/', async (c) => {
         eq(transactions.householdId,user.householdId))).get() ?? null;
     }
   }
+  if(d.type==='gasto')checkImported(user.householdId,{accountId:d.accountId,currency:d.currency,amountMinor,date},d.decision);
   const created = db
     .insert(transactions)
     .values({
@@ -176,6 +180,10 @@ transactionRoutes.post('/', async (c) => {
   if(!row) return c.json({error:'La operación ya se procesó. Revisá Movimientos.'},409);
 
   return c.json(row, 201);
+  }catch(e){
+    if(e instanceof ImportedMatch)return c.json({error:e.message,token:e.token,matches:e.matches},409);
+    throw e;
+  }
 });
 
 transactionRoutes.get('/', (c) => {
@@ -218,6 +226,7 @@ transactionRoutes.get('/', (c) => {
   const rows = db
     .select({
       tx: transactions,
+      effective:sql<number>`EXISTS(SELECT 1 FROM effective_transactions x WHERE x.id=${transactions.id})`,
       categoryName: categories.name,
       categoryColor: categories.color,
       categoryIcon: categories.icon,
@@ -243,7 +252,7 @@ transactionRoutes.get('/', (c) => {
       const expense=r.tx.type==='gasto'?expenseDetails(r.tx.id,r.tx.categoryId,r.categoryName,r.merchantName):null;
       const displayCategory=expense?.categoryId?(sqlite.prepare('SELECT name FROM categories WHERE id=? AND household_id=?').get(expense.categoryId,user.householdId) as {name:string}|undefined)?.name:null;
       return ({
-      ...r.tx,
+      ...r.tx,effective:!!r.effective,
       expense,
       categoryName: expense ? (expense.parts.length ? 'Compra desglosada' : displayCategory ?? 'Sin categoría') : r.categoryName,
       categoryColor: r.categoryColor,

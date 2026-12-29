@@ -67,15 +67,6 @@ export default function App() {
     };
   }, [reload]);
 
-  // Al entrar, materializa los gastos fijos del mes. Es idempotente, así que
-  // no importa que se dispare cada vez que se abre la app.
-  useEffect(() => {
-    if (!me) return;
-    api.generateRecurring()
-      .then((r) => { if (r.created > 0) setRefreshToken((t) => t + 1); })
-      .catch(() => { /* sin conexión no pasa nada: se genera la próxima vez */ });
-  }, [me]);
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-ink-mute">

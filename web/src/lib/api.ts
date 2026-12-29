@@ -17,7 +17,7 @@
 const BASE = `${import.meta.env.BASE_URL}api`.replace(/\/{2,}/g, '/');
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public match?:{token:string;matches:string[]}) {
     super(message);
   }
 }
@@ -31,7 +31,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: 'Error de conexión' }));
-    throw new ApiError(body.error ?? `Error ${res.status}`, res.status);
+    throw new ApiError(body.error ?? `Error ${res.status}`, res.status,body.token&&Array.isArray(body.matches)?body:undefined);
   }
 
   if (res.status === 204) return undefined as T;
@@ -81,6 +81,7 @@ export interface Answer extends Pick<Amounts,'count'|'totalMinor'> {
 export type PeriodQuery={from:string;to:string;currency:'ARS'|'USD';scope:'personal'|'all'|'home'};
 export type Evidence={id:string;date:string;label:string;amountMinor:number};
 export interface Report {
+  page:number;pages:number;
   query:PeriodQuery;total:number;count:number;activeDays:number;start:string;end:string;reason:string;
   missing:number;previous:number|null;payments:number;next:string;commitments:number;
   merchants:{name:string;total:number;count:number}[];
@@ -130,6 +131,7 @@ export interface ExpenseOverview {
  balances:Array<{currency:'ARS'|'USD';incomeMinor:number;expenseMinor:number}>;
 }
 export interface Transaction {
+  effective?:boolean;
   expense: ExpenseDetails | null;
   eventId: string | null;
   eventName: string | null;
@@ -282,6 +284,10 @@ export interface HouseholdEvent {
   arsMinor: number; usdCents: number; expenseCount: number;
 }
 
+export interface Flow {
+  today:string;period:string;income:number;spent:number;scheduled:number;next:string;installments:number;
+  fixed:{stamp:string;legacy:number;description:string;date:string;amountMinor:number;accountId:string;paidByUserId:string|null}[];
+}
 export interface RecurringRule {
   id: string;
   description: string;
@@ -352,14 +358,14 @@ export const api = {
 
   expenseOptions: () => get<{concepts:{concept:string;categoryId:string|null}[];recipients:string[]}>('/analytics/expense-options'),
   interpret:(message:string)=>post<{tool:'monthly'|'draft'}|{tool:'period';query:PeriodQuery}>('/assistant/interpret',{message}),
-  report:(query:PeriodQuery,verified=false)=>post<Report>('/assistant/report',{query,verified}),
+  report:(query:PeriodQuery,verified=false,page=0)=>post<Report>('/assistant/report',{query,verified,page}),
   reminder:(at:string|null)=>post<Daily>('/assistant/reminder',{at}),
   ask:(message:string)=>post<Answer>('/assistant/ask',{message}),
   daily:()=>get<Daily>('/assistant/daily'),
   setDaily:(enabled:boolean,at:string)=>post<Daily>('/assistant/daily',{enabled,at}),
   checkin:(day:string,checked:boolean)=>post<Daily>('/assistant/checkin',{day,checked}),
-  confirmCapture: (operationId:string,drafts:import('./capture').Confirmation[],expectedUser:string) =>
-    post<{ids:string[];totals:{ARS:number;USD:number}}>('/capture/confirm',{operationId,drafts,expectedUser}),
+  confirmCapture: (operationId:string,drafts:import('./capture').Confirmation[],expectedUser:string,decisions:string[]=[]) =>
+    post<{ids:string[];totals:{ARS:number;USD:number}}>('/capture/confirm',{operationId,drafts,expectedUser,decisions}),
   spending: (query:SpendingQuery) => post<Spending>('/analytics/spending',query),
   expenses: (period:string,currency:string,basis:string) => get<ExpenseOverview>('/analytics/expenses?'+new URLSearchParams({period,currency,basis})),
   merchants: () => get<Array<{ id: string; name: string }>>('/merchants'),
@@ -384,6 +390,7 @@ export const api = {
 
   recurring: () => get<RecurringRule[]>('/recurring'),
   createRecurring: (data: {
+    currency:string;
     description: string;
     amount: string;
     accountId: string;
@@ -394,5 +401,7 @@ export const api = {
   updateRecurring: (id: string, data: Record<string, unknown>) =>
     patch<RecurringRule>(`/recurring/${id}`, data),
   deleteRecurring: (id: string) => del<{ ok: true }>(`/recurring/${id}`),
-  generateRecurring: () => post<{ created: number; period: string }>('/recurring/generate'),
+  flow:(period:string,currency:string)=>get<Flow>('/recurring/cashflow?'+new URLSearchParams({period,currency})),
+  confirmFixed:(period:string,currency:string,stamp:string,expectedUser:string,decision?:string)=>
+    post<{ok:true}>('/recurring/confirm',{period,currency,stamp,expectedUser,decision}),
 };

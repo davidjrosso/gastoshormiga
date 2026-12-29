@@ -14,3 +14,9 @@ En Tarjetas → Importar análisis IA descargá el [esquema v1](../web/public/re
 4. Elegí los vínculos con integrantes. Revisá y confirmá solo una vez. La fuente JSON validada permanece separada de las correcciones. Reimportar el mismo contenido abre el registro existente. El hash identifica el JSON canónico por hogar, nunca el PDF. Una tarjeta solo admite un cierre confirmado por fecha.
 
 El servidor no envía el resumen a un proveedor. La importación por PDF y OCR existente sigue disponible. Los campos del contrato se validan además en el servidor, que crea los identificadores y decide cómo se asignan las partidas.
+
+## Cuando la compra ya existe
+
+Si llega primero la carga manual, al incorporar el resumen se muestran candidatos de la misma cuenta, moneda e importe con fecha de cierre o dentro de tres días de la compra. Vincular conserva el identificador y detalle del gasto, registra la fecha y cotización anteriores y lo imputa al cierre. Un pagador diferente impide vincularlo. Si son compras distintas, elegir conservar ambas. Cancelar revierte la incorporación pendiente.
+
+Si llega primero el consumo confirmado e incorporado, una carga posterior coincidente requiere aceptar expresamente que se trata de otra compra. Para usar la existente, cancelar y revisar el movimiento importado. Un reintento en segundo plano no acepta esa decisión. Un borrador pendiente se puede retomar. Los cargos repartidos, cuotas y compras con fechas o importes distintos requieren control manual.

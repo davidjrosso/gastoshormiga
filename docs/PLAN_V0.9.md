@@ -2,11 +2,11 @@
 
 > La [ampliación Hormiga IA](HORMIGA_IA.md) tiene prioridad. El orden de implementación vigente está en [BACKLOG.md](BACKLOG.md). Este documento conserva el diagnóstico original.
 
-**Propuesta para revisión** · Base 0.8.0 (`d076126`, esquema SQLite v9) · Rama `docs/plan-v0.9`
+**Diagnóstico original** · Base 0.8.0 (`d076126`) · Rama `docs/plan-v0.9`
 
 La pregunta de inicio será **¿dónde se concentra el gasto y qué cambió?** Cada cifra debe poder explicarse con movimientos del hogar. Recomiendo entregar primero un ranking nominal conciliable con 0.8.0 y habilitar las comparaciones reales después de verificar cobertura e índices.
 
-Esta entrega documenta el diseño. La versión preliminar `0.9.0-plan.0` identifica los manifiestos y lockfiles de la rama. No hay cambios funcionales, migraciones ejecutadas sobre instalaciones ni despliegue. El diagnóstico parte del código, documentación y pruebas locales. No estima la calidad ni el volumen de los datos privados.
+Para consultar lo implementado y las pruebas de la beta ver [la entrega vigente](../ENTREGA-IA.md).
 
 ## 1. Diagnóstico de la instalación y componentes reutilizables
 
@@ -31,7 +31,7 @@ Esta entrega documenta el diseño. La versión preliminar `0.9.0-plan.0` identif
 
 ### Modelo y consecuencias
 
-| Dato | Estado en v9 | Decisión propuesta |
+| Dato | Estado inicial | Decisión propuesta |
 |---|---|---|
 | Movimiento | `transactions` guarda tipo, cuenta, fecha, moneda, importe entero en unidades menores, comercio, categoría, pagador, creador y posible regla fija. | Única fuente monetaria. Distinguir quién registró, quién pagó y para quién fue. |
 | Categoría | `categories.parent_id` existe sin jerarquía operativa en altas, edición ni informes. La categoría de la transacción puede diferir de la revisada. | Dos niveles por ID. La categoría efectiva de cada parte determina su rama. Mantener archivo e historial. |
@@ -53,7 +53,7 @@ Esta entrega documenta el diseño. La versión preliminar `0.9.0-plan.0` identif
 
 ### Tarjetas y pagos
 
-Conservar [el circuito de importación](TARJETAS.md) y [la clasificación v9](CONSUMOS.md). PDF.js y OCR local, revisión del borrador y conciliación preceden a la incorporación. [postStatementMovements](../server/src/statements/movements.ts) incorpora asignaciones no nulas de personas vinculadas para consumos, impuestos, intereses y percepciones recuperables asignadas. La clave de vínculo es resumen + línea + titular asignado, con transacción única.
+Conservar [el circuito de importación](TARJETAS.md) y [la clasificación por partes](CONSUMOS.md). PDF.js y OCR local, revisión del borrador y conciliación preceden a la incorporación. [postStatementMovements](../server/src/statements/movements.ts) incorpora asignaciones no nulas de personas vinculadas para consumos, impuestos, intereses y percepciones recuperables asignadas. La clave de vínculo es resumen + línea + titular asignado, con transacción única.
 
 | Situación | Resultado esperado |
 |---|---|
@@ -138,18 +138,9 @@ Validar meses, rango de 1 a 24 meses, enumeraciones, filtros e IDs por hogar con
 
 ## 6. Migraciones y compatibilidad
 
-Numeración tentativa, sujeta a comprobar la rama al implementar. La primera entrega de lectura funciona sobre **v9**. No modificar tablas financieras para acelerar informes.
+El esquema vigente es SQLite v15. Consultar [el backlog](BACKLOG.md) para la funcionalidad implementada y [el procedimiento de piloto](PILOTO.md) para ensayar copias, restauración y actualización. Verificar integridad, claves foráneas e igualdad de registros originales. Diferenciar los importes previstos de los efectivos.
 
-| Paso | Cambio mínimo | Condición para activarlo |
-|---|---|---|
-| v9 · jerarquía | Exponer el `parent_id` existente como campo opcional en API, tipos y formularios. Validar padre raíz de gasto del mismo hogar, sin ciclos, autorreferencias ni tercer nivel. Proteger padres con hijos frente a borrado. | Inventariar relaciones existentes solo en copia. Mantener categorías planas y archivadas. Ninguna reasignación automática. Previsualizar el efecto histórico antes de cambiar un padre. |
-| v10 · revisión | Nuevas tablas `expense_exclusion_events` y `expense_coverage`. Historial de marcar y deshacer por hogar, movimiento, motivo, usuario, fecha y vínculo opcional al resumen. Cobertura por hogar, mes, moneda, base, fuentes y revisión. | Sin decisiones iniciales. Validar que todos los vínculos pertenezcan al hogar. Invalidar excepciones obsoletas al editar un movimiento. No bloquear los flujos actuales de edición y borrado. |
-| v11 · IPC | `price_indices` con clave serie, período y revisión, valor entero escalado, fuente, base y publicación. | Carga validada, idempotente y trazable. Una tabla vacía permite operar en nominal. |
-| v12 · opcional | `merchant_aliases` por hogar y comercio de origen hacia comercio canónico. Índices adicionales solo con evidencia de consultas lentas. | Revisión explícita, sin ciclos, con deshacer y pruebas de interacción con la fusión existente. |
-
-Añadir únicamente pasos al final de [MIGRATIONS](../server/src/db/migrate.ts), actualizar tipos y pruebas. En copia consistente v9 comparar esquema y contenido ordenado por clave de **todas** las tablas previas antes y después, más totales por hogar, moneda y mes, vínculos, reglas y JSON originales. Ejecutar `integrity_check`, `foreign_key_check`, repetir arranque y simular error para verificar rollback de cada paso. Probar también instalación vacía y rechazo de v3 ajena y versión futura.
-
-**Retorno seguro**. Mantener el inicio anterior seleccionable mientras se valida el nuevo. Una vez migrado, desactivar la nueva interfaz con un binario compatible con el esquema alcanzado. Nunca arrancar 0.8.0 contra v10+, bajar `user_version` ni reemplazar una base real por DEV. Ante restauración, detener escrituras y reconciliar las posteriores al respaldo antes de decidir.
+**Retorno seguro**. Mantener el inicio anterior seleccionable mientras se valida el nuevo. Una vez migrado, desactivar la nueva interfaz con un binario compatible con el esquema alcanzado. Nunca arrancar un binario anterior contra un esquema más reciente, bajar `user_version` ni reemplazar una base real por DEV. Ante restauración, detener escrituras y reconciliar las posteriores al respaldo antes de decidir.
 
 Cualquier despliegue futuro requiere autorización separada, lectura de `../Contabo-Privado/SEPARACION.md`, verificación de estado real y commit, backup consistente, ensayo en copia, reinicio exclusivo de Hormiga y comprobación de la otra aplicación. Mantener datos, documentos, secretos y respaldos fuera de Git.
 
@@ -157,10 +148,10 @@ Cualquier despliegue futuro requiere autorización separada, lectura de `../Cont
 
 | Etapa | Entrega futura | Criterio para avanzar |
 |---|---|---|
-| 1 · Base de lectura | Pruebas de caracterización y selección común sobre v9. | Igualdad al centavo con `/expenses` en ambas monedas y bases antes de exclusiones. Explicar cualquier diferencia de agrupación por ID. Ninguna escritura al consultar. |
+| 1 · Base de lectura | Pruebas de caracterización y selección común sobre la base inicial. | Igualdad al centavo con `/expenses` en ambas monedas y bases antes de exclusiones. Explicar cualquier diferencia de agrupación por ID. Ninguna escritura al consultar. |
 | 2 · Inicio nominal | Ranking, Pareto, filtros, detalle, edición y jerarquía opcional. | Todos los grupos llegan al movimiento y concilian. Atrás conserva contexto. Ahorros, Eventos, Tarjetas y Compras siguen accesibles. |
-| 3 · Calidad | Revisión reversible de pagos y cobertura v10. | Un pago confirmado deja de sumar en todos los informes nuevos. Deshacer restaura el resultado. La diferencia frente al resumen anterior es trazable. |
-| 4 · Historia | Series, cambios, promedio, IPC v11 y tendencia real. | Meses faltantes visibles. Nominal siempre disponible. Real reproducible por revisión. Ningún porcentaje con base o cobertura inválida. |
+| 3 · Calidad | Revisión reversible de pagos y cobertura. | Un pago confirmado deja de sumar en todos los informes nuevos. Deshacer restaura el resultado. La diferencia frente al resumen anterior es trazable. |
+| 4 · Historia | Series, cambios, promedio, IPC y tendencia real. | Meses faltantes visibles. Nominal siempre disponible. Real reproducible por revisión. Ningún porcentaje con base o cobertura inválida. |
 | 5 · Hábitos | Frecuencia, fijos y candidatos recurrentes. Alias opcionales tras evaluar dispersión. | Toda sugerencia muestra sus operaciones. Ninguna cuota se presenta como suscripción ni se crea gasto desde el análisis. |
 | 6 · Validación | Ensayo de migración, regresión, rendimiento y PWA. | Evidencia en copia, móvil y escritorio. Sin pérdida de registros ni regresión en importación. Revisión independiente de la autorización de despliegue. |
 

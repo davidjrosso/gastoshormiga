@@ -154,7 +154,7 @@ export const transactions = sqliteTable('transactions', {
 
 /**
  * Gastos fijos. No son transacciones: son la regla que las genera.
- * Se materializan una vez por mes para que aparezcan en el flujo real.
+ * El usuario confirma cada pago para incorporarlo al gasto efectivo.
  */
 export const recurringRules = sqliteTable('recurring_rules', {
   id: id(),
@@ -172,7 +172,7 @@ export const recurringRules = sqliteTable('recurring_rules', {
   // atribuirlo a quien disparó la generación sería inventar un dato.
   // Nullable a propósito — un fijo que sale de la cuenta conjunta no es de nadie.
   paidByUserId: text('paid_by_user_id'),
-  // Último período materializado, 'YYYY-MM'. Evita duplicar al re-ejecutar.
+  // Último período registrado. La confirmación verifica movimientos por regla y mes.
   lastGeneratedPeriod: text('last_generated_period'),
   createdAt: now(),
 }, (t) => ({

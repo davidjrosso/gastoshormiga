@@ -47,7 +47,7 @@ test('mapped holders post exactly once with correct user, currency and closing d
   const f = ready();
   const mapping = f.doc.holders.map((h, i) => ({ holder: h.holder, userId: i === 0 ? f.userId : f.otherUserId }));
   assert.equal(configureMovements(f.householdId, f.record.id, mapping, f.userId).deferred, true);
-  const rows = () => sqlite.prepare('SELECT * FROM transactions WHERE household_id=?').all(f.householdId) as {id:string;paid_by_user_id:string;date:string;currency:string;amount_minor:number}[];
+  const rows = () => sqlite.prepare('SELECT * FROM transactions WHERE household_id=? ORDER BY rowid').all(f.householdId) as {id:string;paid_by_user_id:string;date:string;currency:string;amount_minor:number}[];
   assert.equal(rows().length, 0);
   saveStatement(f.householdId, f.record.id, 1, f.doc, true);
   const expected = f.doc.lines.filter(l => l.treatment === 'allocate' && ['consumo','impuesto','interes','percepcion_recuperable'].includes(l.kind))
@@ -139,11 +139,11 @@ test('migration v3 to v8 leaves existing confirmed documents and collections unt
   const db=new Database(':memory:');
   try {
     runMigrations(db);
-    db.exec('DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules; DROP TABLE expense_details; DROP TABLE store_oauth_pending; DROP TABLE store_accounts; DROP TABLE store_product_links; DROP TABLE store_settings; DROP TABLE shopping_operations; DROP TABLE shopping_items; DROP TABLE card_event_rules; DROP TABLE event_transactions; DROP TABLE events; DROP TABLE card_movement_links; DROP TABLE card_movement_users; PRAGMA user_version=3;');
+    db.exec('DROP VIEW effective_transactions; DROP VIEW confirmed_transactions; DROP TABLE fixed_confirmations; DROP INDEX tx_match; DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules; DROP TABLE expense_details; DROP TABLE store_oauth_pending; DROP TABLE store_accounts; DROP TABLE store_product_links; DROP TABLE store_settings; DROP TABLE shopping_operations; DROP TABLE shopping_items; DROP TABLE card_event_rules; DROP TABLE event_transactions; DROP TABLE events; DROP TABLE card_movement_links; DROP TABLE card_movement_users; PRAGMA user_version=3;');
     db.exec("INSERT INTO households(id,name) VALUES('h','Existing'); INSERT INTO card_statements VALUES('s','h','hash','s.pdf',null,'2026-08-27','confirmed',4,'{}',1,2); INSERT INTO card_settlements VALUES('p','s','Person','ARS',123,'payment','2026-09-01','Existing',1);");
     const before=db.prepare('SELECT * FROM card_statements').all();
     const payments=db.prepare('SELECT * FROM card_settlements').all();
-    assert.deepEqual(runMigrations(db),{from:3,to:14});
+    assert.deepEqual(runMigrations(db),{from:3,to:15});
     assert.deepEqual(db.prepare('SELECT * FROM card_statements').all(),before);
     assert.deepEqual(db.prepare('SELECT * FROM card_settlements').all(),payments);
   } finally {db.close();}
@@ -185,7 +185,7 @@ test('migration v2 to v6 preserves previous data and is repeatable', () => {
   const db = new Database(':memory:');
   try {
     runMigrations(db);
-    db.exec('DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules; DROP TABLE expense_details; DROP TABLE store_oauth_pending; DROP TABLE store_accounts; DROP TABLE store_product_links; DROP TABLE store_settings; DROP TABLE shopping_operations; DROP TABLE shopping_items; DROP TABLE card_event_rules; DROP TABLE event_transactions; DROP TABLE events; DROP TABLE card_movement_links; DROP TABLE card_movement_users; DROP TABLE card_settlements; DROP TABLE card_statements; PRAGMA user_version=2;');
+    db.exec('DROP VIEW effective_transactions; DROP VIEW confirmed_transactions; DROP TABLE fixed_confirmations; DROP INDEX tx_match; DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules; DROP TABLE expense_details; DROP TABLE store_oauth_pending; DROP TABLE store_accounts; DROP TABLE store_product_links; DROP TABLE store_settings; DROP TABLE shopping_operations; DROP TABLE shopping_items; DROP TABLE card_event_rules; DROP TABLE event_transactions; DROP TABLE events; DROP TABLE card_movement_links; DROP TABLE card_movement_users; DROP TABLE card_settlements; DROP TABLE card_statements; PRAGMA user_version=2;');
     db.prepare('INSERT INTO households (id,name) VALUES (?,?)').run('test', 'Existing household');
     db.prepare(
       "INSERT INTO accounts (id,household_id,name,type) VALUES ('a','test','Card','tarjeta')",
@@ -194,9 +194,9 @@ test('migration v2 to v6 preserves previous data and is repeatable', () => {
       "INSERT INTO transactions (id,household_id,type,date,account_id,amount_minor) VALUES ('t','test','gasto','2026-01-02','a',12345)",
     ).run();
     const before = db.prepare('SELECT * FROM transactions').all();
-    assert.deepEqual(runMigrations(db), { from: 2, to: 14 });
+    assert.deepEqual(runMigrations(db), { from: 2, to: 15 });
     assert.deepEqual(db.prepare('SELECT * FROM transactions').all(), before);
-    assert.deepEqual(runMigrations(db), { from: 14, to: 14 });
+    assert.deepEqual(runMigrations(db), { from: 15, to: 15 });
     assert.equal(db.pragma('integrity_check', { simple: true }), 'ok');
   } finally {
     db.close();

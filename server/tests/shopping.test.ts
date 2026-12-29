@@ -18,13 +18,13 @@ test('shopping v5 to v6 migration preserves every existing table and is repeatab
   const db = new Database(':memory:');
   try {
     runMigrations(db);
-    db.exec('DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules; DROP TABLE expense_details; DROP TABLE store_oauth_pending; DROP TABLE store_accounts; DROP TABLE store_product_links; DROP TABLE store_settings; DROP TABLE shopping_operations; DROP TABLE shopping_items; PRAGMA user_version=5');
+    db.exec('DROP VIEW effective_transactions; DROP VIEW confirmed_transactions; DROP TABLE fixed_confirmations; DROP INDEX tx_match; DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules; DROP TABLE expense_details; DROP TABLE store_oauth_pending; DROP TABLE store_accounts; DROP TABLE store_product_links; DROP TABLE store_settings; DROP TABLE shopping_operations; DROP TABLE shopping_items; PRAGMA user_version=5');
     db.exec("INSERT INTO households(id,name) VALUES('h','Existing'); INSERT INTO accounts(id,household_id,name,type) VALUES('a','h','Cash','efectivo'); INSERT INTO transactions(id,household_id,type,date,account_id,amount_minor) VALUES('t','h','gasto','2026-09-01','a',12345)");
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map(t => t.name);
     const before = tables.map(t => db.prepare(`SELECT * FROM "${t}"`).all());
-    assert.deepEqual(runMigrations(db), { from: 5, to: 14 });
+    assert.deepEqual(runMigrations(db), { from: 5, to: 15 });
     assert.deepEqual(tables.map(t => db.prepare(`SELECT * FROM "${t}"`).all()), before);
-    assert.deepEqual(runMigrations(db), { from: 14, to: 14 });
+    assert.deepEqual(runMigrations(db), { from: 15, to: 15 });
     assert.equal(db.pragma('integrity_check', { simple: true }), 'ok');
     assert.deepEqual(db.pragma('foreign_key_check'), []);
   } finally { db.close(); }

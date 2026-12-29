@@ -22,7 +22,7 @@ dataRoutes.post('/accounts', async (c) => {
   const user = c.get('user');
   const parsed = z
     .object({
-      name: z.string().min(1),
+      name: z.string().trim().min(1).max(100),
       type: z.enum(['efectivo', 'banco', 'tarjeta', 'ahorro', 'inversion']),
       currency: z.enum(['ARS', 'USD']).default('ARS'),
       openingBalance: z.union([z.string(), z.number()]).optional(),
@@ -37,6 +37,7 @@ dataRoutes.post('/accounts', async (c) => {
       name: parsed.data.name,
       type: parsed.data.type,
       currency: parsed.data.currency,
+      sortOrder: 10,
       openingBalanceMinor: parsed.data.openingBalance != null
         ? parseAmountToMinor(parsed.data.openingBalance)
         : 0,

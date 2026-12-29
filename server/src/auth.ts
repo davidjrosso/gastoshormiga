@@ -57,7 +57,7 @@ export function createSession(c: Context, userId: string): string {
     maxAge: SESSION_DAYS * 86_400,
     // En producción detrás de HTTPS querés secure:true. Se activa por env
     // para no romper el desarrollo local en http://localhost.
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' || !!process.env.PILOT_CERT,
   });
 
   return token;

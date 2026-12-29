@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../App';
 import { api } from '../lib/api';
 import { forgetOfflineProfile } from '../lib/offline-session';
+import AccountsPanel from '../components/AccountsPanel';
 import VeaSettings from '../components/VeaSettings';
 import MlSettings from '../components/MlSettings';
 
@@ -42,6 +43,7 @@ export default function Ajustes() {
         <Link to="/fijos" className="card text-center text-sm">Fijos</Link>
         <Link to="/compras" className="card text-center text-sm">Compras</Link>
       </div>
+      <AccountsPanel/>
       <VeaSettings />
       <MlSettings />
 

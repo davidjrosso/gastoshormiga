@@ -37,7 +37,7 @@ export function installmentForecast(household: string, period: string, months = 
   // A recent completed month is an explicit reference, not a promised salary.
   const referenceBefore = period < todayISO().slice(0, 7) ? period : todayISO().slice(0, 7);
   const incomeReference = sqlite.prepare(`SELECT substr(date,1,7) AS period, SUM(amount_minor) AS amountMinor
-    FROM transactions WHERE household_id = ? AND type = 'ingreso' AND currency = 'ARS'
+    FROM effective_transactions WHERE household_id = ? AND type = 'ingreso' AND currency = 'ARS'
     AND date >= ? AND date < ? AND (? IS NULL OR paid_by_user_id = ?)
     GROUP BY substr(date,1,7) HAVING SUM(amount_minor) > 0 ORDER BY period DESC LIMIT 1`)
     .get(household, `${shiftPeriod(referenceBefore, 3)}-01`, `${referenceBefore}-01`, paidBy ?? null, paidBy ?? null) as

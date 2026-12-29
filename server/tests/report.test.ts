@@ -68,3 +68,33 @@ test('Distintas cuentas o ventanas abiertas impiden atribuir aumentos',()=>{
   assert.equal(run().categories[0].delta,null);
   assert.throws(()=>report(f.householdId,'Uno',q,'2026-08-11',true));
 });
+
+test('Períodos simples, combinaciones y consultas mensuales por nombre',async()=>{
+  const today='2026-11-17';
+  for(const [text,from,to=today] of [
+    ['este trimestre','2026-10-01'],['¿En qué gasté más el trimestre anterior?', '2026-07-01','2026-09-30'],['trimestre pasado','2026-07-01','2026-09-30'],
+    ['este semestre','2026-07-01'],['semestre pasado','2026-01-01','2026-06-30'],
+    ['¿Cuánto gasté este trimestre?','2026-10-01'],['ranking de comercios este semestre en USD','2026-07-01'],
+    ['comparar gastos del hogar el semestre pasado','2026-01-01','2026-06-30'],
+    ['gastos personales el trimestre pasado','2026-07-01','2026-09-30']]){
+    const a=await interpret(text,today);
+    assert.equal(a.tool,'period',text);
+    if(a.tool==='period')assert.deepEqual(a.query,{from,to,scope:text.includes('hogar')?'home':text.includes('personales')?'personal':'all',currency:text.includes('USD')?'USD':'ARS'});
+  }
+  assert.deepEqual(await interpret('cuánto gasté en café este mes',today),{tool:'monthly'});
+});
+test('Carga sintética de 20000 movimientos y evidencia paginada',()=>{
+  const f=makeHousehold();
+  sqlite.prepare(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<20000)
+    INSERT INTO transactions(id,household_id,type,date,account_id,amount_minor,currency)
+    SELECT ?||n,?,'gasto','2026-03-10',?,100,'ARS' FROM seq`).run(f.userId,f.householdId,f.accountId);
+  const q=periodQuery.parse({from:'2026-03-01',to:'2026-03-31',currency:'ARS',scope:'all'});
+  const get=(page:number)=>report(f.householdId,'Uno',q,'2026-04-01',false,page);
+  const start=performance.now();
+  const a=get(0),b=get(1),last=get(499);
+  console.log('BETA_PERF_MS_3_PAGES',Math.round(performance.now()-start),'BYTES',Buffer.byteLength(JSON.stringify(a)));
+  assert.equal(a.total,2000000);
+  assert.equal(a.count,20000);assert.equal(a.pages,500);
+  assert.ok(Buffer.byteLength(JSON.stringify(a))<15000);
+  assert.equal(new Set([a,b,last].flatMap(r=>r.categories[0].current.map(v=>v.id))).size,120);
+});

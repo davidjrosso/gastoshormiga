@@ -1,3 +1,4 @@
+import {createServer} from 'node:https';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
@@ -20,6 +21,7 @@ import { eventRoutes } from './routes/events.js';
 import { mlAccounts, shoppingRoutes } from './routes/shopping.js';
 import { createMlCallbackRoutes } from './routes/ml.js';
 
+const tls=process.env.HORMIGA_PILOT==='1' && !!process.env.PILOT_CERT;
 const pilot = process.env.HORMIGA_PILOT==='1';
 const PORT = Number(process.env.PORT ?? 3001);
 const isProd = process.env.NODE_ENV === 'production';
@@ -101,13 +103,17 @@ const HOST = process.env.HOST ?? '127.0.0.1';
 
 function pilotFetch(request:Request){
   const url=new URL(request.url);
-  if(url.hostname!==HOST || !url.pathname.startsWith('/hormiga/') ||
+  if((tls && url.origin!=='https://'+HOST+':'+PORT) || url.hostname!==HOST || !url.pathname.startsWith('/hormiga/') ||
     (request.headers.has('origin') && request.headers.get('origin')!==url.origin))
     return new Response('Fuera del piloto',{status:403});
   url.pathname=url.pathname.slice('/hormiga'.length);
   return app.fetch(new Request(url,request));
 }
-serve({ fetch: pilot ? pilotFetch : app.fetch, port: PORT, hostname: HOST }, (info) => {
+if(tls){
+  serve({fetch:pilotFetch,port:PORT,hostname:HOST,createServer,
+    serverOptions:{key:readFileSync(process.env.PILOT_KEY!),cert:readFileSync(process.env.PILOT_CERT!),minVersion:'TLSv1.2'}},
+    ()=>console.log('Piloto privado en https://'+HOST+':'+PORT+'/hormiga/'));
+}else serve({ fetch: pilot ? pilotFetch : app.fetch, port: PORT, hostname: HOST }, (info) => {
   console.log(`\n  hormiga · servidor en http://${HOST}:${info.port}${pilot?'/hormiga/':''}`);
   console.log(`  base de datos: ${DB_PATH}`);
   if (!isProd && !pilot) console.log(`  front en desarrollo: http://localhost:5173\n`);

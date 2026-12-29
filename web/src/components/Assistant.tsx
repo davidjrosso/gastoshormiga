@@ -86,6 +86,7 @@ export default function Assistant({onView,onOpen,expanded=false}:{onView:View;on
       {proposal&&<div><p>Propuesta para revisar</p><TextCapture initialText={proposal}/>
         <button className="underline" onClick={()=>setProposal('')}>Cerrar propuesta</button></div>}
       {report&&<PeriodAnswer key={JSON.stringify(report.query)} data={report} busy={busy} open={onOpen}
+        turn={page=>void perform(async()=>setReport(await api.report(report.query,report.previous!==null,page)))}
         verify={()=>void perform(async()=>setReport(await api.report(report.query,true)))}/>}
       {!report && !!chat.length && <div className="flex flex-wrap gap-2">
         {['¿Y el mes pasado?',chat[0].answer.query.currency==='ARS'?'¿Y en USD?':'¿Y en ARS?'].map(q=>

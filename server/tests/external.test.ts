@@ -104,3 +104,27 @@ for(const link of [true,false])test('conciliación explícita de descripciones d
   assert.equal(result.commitments,12345);
   assert.deepEqual(sqlite.prepare('SELECT date,note FROM transactions WHERE id=?').get(id),{date:link?'2026-10-30':'2026-10-02',note:'Compra del barrio'});
 });
+
+import {captureRoutes} from '../src/routes/capture.js';
+import {transactionRoutes} from '../src/routes/transactions.js';
+import {randomUUID} from 'node:crypto';
+test('Resumen primero, carga posterior requiere decisión explícita y conserva compras distintas',async()=>{
+  const {f,load}=setup();
+  const {record:r}=await load();
+  configureMovements(f.householdId,r.id,[{holder:'Titular A',userId:f.userId}],f.userId);
+  saveStatement(f.householdId,r.id,1,{...r.document,accountId:f.accountId,reviewConfirmed:true},true);
+  const operationId=randomUUID(),headers={cookie:'hormiga_session='+makeSession(f.userId),'Content-Type':'application/json'};
+  const d={accountId:f.accountId,paidByUserId:f.userId,date:'2026-10-04',amountMinor:12345,currency:'ARS',categoryId:null,concept:'Otra descripción',merchant:'',recipient:''};
+  const send=(decisions:string[]=[])=>captureRoutes.request('/confirm',{method:'POST',headers,body:JSON.stringify({operationId,drafts:[d],decisions})});
+  const first=await send();
+  assert.equal(first.status,400);
+  const {token}=await first.json() as {token:string};
+  assert.equal((await send(['0'.repeat(64)])).status,400);
+  const legacy=await transactionRoutes.request('/',{method:'POST',headers,body:JSON.stringify({...d,type:'gasto',amount:'123,45'})});
+  assert.equal(legacy.status,409);
+  const second=await send([token]);
+  assert.equal(second.status,200);
+  assert.deepEqual(await second.json(),await (await send([token])).json());
+  const result=report(f.householdId,'Uno',{from:'2026-10-01',to:'2026-10-31',scope:'all',currency:'ARS'},'2026-10-31');
+  assert.equal(result.count,2);assert.equal(result.total,24690);
+});

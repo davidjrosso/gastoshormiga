@@ -339,6 +339,20 @@ const MIGRATIONS: string[] = [
       at_time TEXT NOT NULL
     );
   `,
+  // v15 · originals remain in transactions, only explicit settlements enter analytics
+  `
+    CREATE TABLE fixed_confirmations (
+      transaction_id TEXT PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE,
+      confirmed_by TEXT REFERENCES users(id), confirmed_at INTEGER NOT NULL
+    );
+    CREATE INDEX tx_match ON transactions(household_id,account_id,currency,amount_minor,date);
+    CREATE VIEW confirmed_transactions AS SELECT t.* FROM transactions t
+      WHERE t.recurring_rule_id IS NULL
+        OR EXISTS(SELECT 1 FROM fixed_confirmations f WHERE f.transaction_id=t.id)
+        OR EXISTS(SELECT 1 FROM card_movement_links l WHERE l.transaction_id=t.id);
+    CREATE VIEW effective_transactions AS SELECT * FROM confirmed_transactions
+      WHERE date<=date('now','-3 hours');
+  `,
 ];
 
 export function runMigrations(db: BetterSqlite3.Database): { from: number; to: number } {

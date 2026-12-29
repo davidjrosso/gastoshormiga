@@ -1,3 +1,4 @@
+import {checkImported,ImportedMatch} from '../statements/reverse.js';
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import { resolveMerchant } from './transactions.js';
 
 const text = z.string().trim().max(160);
 const batch = z.object({
+  decisions:z.array(z.string().length(64)).max(10).default([]),
   expectedUser:z.string().optional(),
   operationId:z.string().uuid(),
   drafts:z.array(z.object({
@@ -61,6 +63,8 @@ captureRoutes.post('/confirm',async c=>{
             throw new ExpenseError('El detalle no coincide con el gasto.');
           for(const part of d.expense.parts) if(referenceError(home,part))throw new ExpenseError('Categoría inválida en el desglose.');
         }
+        try{checkImported(home,d);}
+        catch(e){if(!(e instanceof ImportedMatch) || !input.data.decisions.includes(e.token))throw e;}
         const row=db.insert(transactions).values({
           householdId:home, type:'gasto', date:d.date, accountId:d.accountId,
           amountMinor:d.amountMinor,currency:d.currency,categoryId:d.categoryId,
@@ -83,6 +87,7 @@ captureRoutes.post('/confirm',async c=>{
     if (!result) return c.json({error:'La operación ya fue confirmada con otros datos. Revisá Movimientos.'},409);
     return c.json(result);
   } catch(e) {
+    if(e instanceof ImportedMatch)return c.json({error:e.message,token:e.token,matches:e.matches},400);
     if(e instanceof ExpenseError || e instanceof EventError) return c.json({error:e.message},400);
     throw e;
   }

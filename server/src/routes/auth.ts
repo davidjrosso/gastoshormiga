@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createSession, destroySession, hashPassword, requireAuth, verifyPassword, type AppEnv } from '../auth.js';
-import { db } from '../db/index.js';
+import { db,sqlite } from '../db/index.js';
 import { households, users } from '../db/schema.js';
 import { seedHouseholdDefaults } from '../db/seed.js';
 
@@ -39,6 +39,10 @@ authRoutes.post('/register', async (c) => {
     return c.json({ error: 'Ya hay una cuenta con ese email' }, 409);
   }
 
+  const passwordHash = await hashPassword(password);
+  return sqlite.transaction(()=>{
+  if(db.select().from(users).where(eq(users.email,email)).get())
+    return c.json({error:'Ya hay una cuenta con ese email'},409);
   let householdId: string;
 
   if (inviteCode) {
@@ -55,7 +59,6 @@ authRoutes.post('/register', async (c) => {
     seedHouseholdDefaults(householdId);
   }
 
-  const passwordHash = await hashPassword(password);
   const user = db
     .insert(users)
     .values({ householdId, email, passwordHash, displayName })
@@ -67,6 +70,7 @@ authRoutes.post('/register', async (c) => {
   return c.json({
     user: { id: user.id, email: user.email, displayName: user.displayName, householdId },
   }, 201);
+  }).immediate();
 });
 
 authRoutes.post('/login', async (c) => {

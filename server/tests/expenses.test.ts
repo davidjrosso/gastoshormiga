@@ -31,13 +31,13 @@ function statement(f:Fixture,closeDate:string,n:number|null,coupon='1234') {
  return (sqlite.prepare('SELECT transaction_id AS id FROM card_movement_links WHERE statement_id=?').get(record.id) as {id:string}).id;
 }
 
-test('v8 to v14 preserves all old rows, is repeatable and rejects newer schemas',()=>{
+test('v8 to v15 preserves all old rows, is repeatable and rejects newer schemas',()=>{
  const db=new Database(':memory:');try{
-  runMigrations(db);db.exec('DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules;DROP TABLE expense_details;PRAGMA user_version=8');
+  runMigrations(db);db.exec('DROP VIEW effective_transactions; DROP VIEW confirmed_transactions; DROP TABLE fixed_confirmations; DROP INDEX tx_match; DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE assistant_reminders; DROP TABLE capture_receipts; DROP TABLE card_concept_rules;DROP TABLE expense_details;PRAGMA user_version=8');
   db.exec("INSERT INTO households(id,name) VALUES('h','Test');INSERT INTO accounts(id,household_id,name,type) VALUES('a','h','Caja','efectivo');INSERT INTO transactions(id,household_id,type,date,account_id,amount_minor) VALUES('t','h','gasto','2026-10-01','a',12345)");
   const before=db.prepare('SELECT * FROM transactions').all();
-  assert.deepEqual(runMigrations(db),{from:8,to:14});assert.deepEqual(db.prepare('SELECT * FROM transactions').all(),before);
-  assert.deepEqual(runMigrations(db),{from:14,to:14});db.pragma('user_version=15');assert.throws(()=>runMigrations(db),/más viejo/);
+  assert.deepEqual(runMigrations(db),{from:8,to:15});assert.deepEqual(db.prepare('SELECT * FROM transactions').all(),before);
+  assert.deepEqual(runMigrations(db),{from:15,to:15});db.pragma('user_version=16');assert.throws(()=>runMigrations(db),/más viejo/);
  }finally{db.close();}
 });
 test('legacy concept and recipient are suggestions, never financial rewrites',()=>{

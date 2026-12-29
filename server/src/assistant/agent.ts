@@ -23,7 +23,7 @@ export function ask(home:string,message:string,today=todayISO()) {
   const query=spendingQuery.parse({period,currency,basis:'booked',groupBy:'category'});
   let selection:ReturnType<typeof expenseOverview>|undefined;
   const report=(groupBy:typeof query.groupBy)=>groupSpending(
-    selection??=expenseOverview(home,query.period,query.currency,query.basis),{...query,groupBy},today);
+    selection??=expenseOverview(home,query.period,query.currency,query.basis,today),{...query,groupBy},today);
   const rankings:Record<string,typeof fields[number]>={
     categorias:'category',rubros:'category',subcategorias:'subcategory',conceptos:'concept',
     comercios:'merchant',destinatarios:'recipient',pagadores:'payer',
