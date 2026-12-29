@@ -1,11 +1,18 @@
-# Prueba física del piloto · 0.9.0-beta.2
+# Prueba física del piloto · 0.9.0-beta.3
 
 Pendiente de ejecutar. Anotar versión de Android y Chrome, modelo, fecha, red y modo navegador o PWA. Usar un perfil de ensayo y datos ficticios. Registrar por caso el resultado esperado y observado y el tiempo. No adjuntar códigos, cookies ni datos privados.
+
+## Primer acceso
+
+Abrir en Chrome el enlace privado del piloto. Ingresar las credenciales del sitio y elegir **No tengo cuenta todavía**. Usar una contraseña propia distinta, dejar vacío **Código de invitación** para un hogar nuevo y completar **Código de registro del servidor** con el del archivo privado. Desde el menú de Chrome instalar o añadir a la pantalla principal. Verificar que al abrir desde el ícono se puede acceder también con datos móviles. Mantener las pruebas ficticias en un hogar separado del real.
+
+- [ ] En Cuentas y tarjetas de un hogar sin actividad, fijar un saldo de banco de 1.500,25. Verificar que cambia el disponible, sin ingresos ni movimientos nuevos. Recargar y comprobar persistencia.
+- [ ] Pagar un fijo de 550 desde el banco. Corregir el pago a 560 y cambiar la fecha. Verificar el vínculo y el disponible de 940,25. Cancelar la eliminación y comprobar que sigue pagado. Confirmar la eliminación con reapertura y verificar el pendiente y la recuperación de 1.500,25.
 
 ## Acceso, actualización y desconexión
 
 - [ ] Verificar HTTPS válido y que la dirección sea la del piloto. Probar denegación sin credencial del proxy, registro sin código, alta autorizada e inicio de sesión. Instalar la PWA y abrirla desde el ícono.
-- [ ] En una copia de prueba sobre el mismo origen de beta.1 guardar un borrador manual, otro por texto y una operación pendiente sin conexión. Actualizar a beta.2 sin borrar datos del sitio. Verificar la versión visible, cerrar pestañas anteriores y comprobar borradores y sincronización única. Al cambiar de dominio los borradores no se trasladan.
+- [ ] En una copia de prueba sobre el mismo origen de beta.1 guardar un borrador manual, otro por texto y una operación pendiente sin conexión. Actualizar a beta.3 sin borrar datos del sitio. Verificar la versión visible, cerrar pestañas anteriores y comprobar borradores y sincronización única. Al cambiar de dominio los borradores no se trasladan.
 - [ ] Con depuración remota de Chrome, inspeccionar Cache Storage después de activar el nuevo worker. Debe conservar recursos estáticos sin entradas de /hormiga/api/. Comprobar Cache-Control con no-store en movimientos, cuentas, resumen mensual, asistente y errores de sesión. En modo avión, abrir de nuevo y comprobar que el tablero no devuelve balances anteriores como respuestas de red.
 - [ ] Cerrar sesión, entrar con otro usuario y comprobar que no aparecen borradores, extractos ni datos del anterior. Volver al primero y recuperar sus pendientes. Verificar que el botón Atrás no muestre datos sensibles tras cerrar sesión.
 - [ ] Simular pérdida de conexión durante el envío, reintentar desde dos pestañas, bloquear la pantalla y volver a abrir. La misma operación debe registrar un único gasto. Dos compras voluntarias diferentes del mismo importe se conservan.

@@ -1,4 +1,4 @@
-# Diseño del proveedor de IA · beta.2
+# Diseño del proveedor de IA · beta.3
 
 La única implementación activa es simulated en [provider.ts](../server/src/assistant/provider.ts). Esta configuración propuesta es documentación. La beta no lee estas opciones ni contiene un cliente remoto. Activar un proveedor requiere aprobación expresa, revisar sus condiciones de tratamiento de datos y acordar el presupuesto.
 

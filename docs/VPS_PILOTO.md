@@ -1,11 +1,18 @@
-# Propuesta de instalación permanente · beta.2
+# Instalación permanente · beta.3
 
-**Pendiente de autorización expresa.** Las plantillas de [deploy/piloto](../deploy/piloto/) son ejemplos para instalar tras la aprobación. Este documento no presupone acceso al VPS ni certifica su estado. No ejecutar contra la instalación actual.
+## Verificación del 29/12/2026
+
+Piloto autorizado y activo con el código d6c506d, SQLite v16 y base nueva. Las [plantillas](../deploy/piloto/) son ejemplos. El dominio, las claves y el inventario operativo se conservan en privado. No repetir el alta sobre el servicio activo.
+
+- Se comprobaron puertos, DNS, servicios previos y respaldos antes del cambio. Se incorporó un host virtual dedicado con certificado gratuito de Let's Encrypt, acceso protegido y servicio propio. Verificar la próxima renovación del certificado.
+- En un perfil de ensayo por HTTPS se comprobó alta, saldo inicial, ingresos, consumos, transferencia, reintento, corrección y reapertura de fijos, consulta con evidencia, importación JSON y reingreso. Se restauró el respaldo a otro perfil y se cotejaron filas, integridad, claves foráneas y caducidad de sesiones.
+- Se activó el perfil permanente vacío, separado del ensayo. Servicio y temporizador habilitados al arranque. Copias de inicio y de la unidad de respaldo presentes. El primer disparo por calendario queda por observar. Se verificó acceso externo con TLS, rechazo sin credenciales y rechazo de la API sin sesión. Los servicios anteriores conservaron sus procesos y respondieron HTTP 200.
+- Pendientes de operación en [backlog](BACKLOG.md). La lista de Android requiere un equipo físico.
 
 ## Diseño
 
 - Un subdominio HTTPS exclusivo protege el aislamiento de cookies, service worker y almacenamiento local. Mantener /hormiga/ como base de la PWA. No reutilizar el origen ni la base de la otra instalación. Para el piloto empezar con cero usuarios y movimientos.
-- Nginx termina TLS con un certificado válido y renovación comprobada. Requiere una barrera de acceso HTTP Basic sobre TLS además de la sesión de Hormiga, limita solicitudes de autenticación y retira la cabecera de acceso antes de enviarla a Node. Registro con código aleatorio privado. No publicar puertos Node ni habilitar HTTP sin cifrado. Si Android no conserva la autenticación al instalar la PWA, revisar el acceso privado antes de admitir datos reales.
+- Nginx termina TLS con un certificado válido y renovación programada. Requiere una barrera de acceso HTTP Basic sobre TLS además de la sesión de Hormiga, limita solicitudes de autenticación y retira la cabecera de acceso antes de enviarla a Node. Registro con código aleatorio privado. No publicar puertos Node ni habilitar HTTP sin cifrado. Si Android no conserva la autenticación al instalar la PWA, revisar el acceso privado antes de admitir datos reales.
 - Servicio systemd hormiga-piloto, usuario y grupo homónimos sin acceso interactivo, puerto 3147 solo en loopback. Perfil piloto bajo /var/lib/hormiga-piloto/.hormiga-beta/. Código en /opt/hormiga-piloto/releases/<sha>/ con enlace current y permisos de solo lectura para el servicio. El directorio de datos queda fuera de los releases. El modo proxy comprueba el origen de las escrituras y usa cookies Secure y HttpOnly en /hormiga. No inicia cotizaciones externas ni IA remota.
 
 ## Secuencia tras aprobación
@@ -44,7 +51,7 @@ Para probar o recuperar, detener las escrituras y el temporizador del piloto, co
 
 ```sh
 cd /opt/hormiga-piloto/current/server
-sudo -u hormiga-piloto env HOME=/var/lib/hormiga-piloto /usr/bin/node dist/private.js restore recuperado piloto.MARCA_DE_TIEMPO.backup
+sudo -u hormiga-piloto env HOME=/var/lib/hormiga-piloto /usr/bin/node dist/private.js restore recuperacionnueva piloto.MARCA_DE_TIEMPO.backup
 ```
 
 La restauración verifica y migra la copia, invalida las sesiones recuperadas y genera otro código de registro. Comprobar cantidades de usuarios y movimientos, totales por moneda, últimos pagos de fijos y vínculos de tarjetas. Cambiar PROFILE en el archivo del piloto solo después de verificar la copia. Reiniciar exclusivamente el piloto, iniciar sesión, confirmar acceso desde Android y repetir una copia manual antes de reactivar el temporizador. Conciliar posibles cargas posteriores al respaldo y pendientes del dispositivo antes de reenviar.
