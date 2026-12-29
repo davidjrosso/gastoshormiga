@@ -1,3 +1,4 @@
+import {referenceError} from '../lib/references.js';
 import { createHash } from 'node:crypto';
 import { and, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -63,6 +64,8 @@ transactionRoutes.post('/', async (c) => {
 
   if(d.expectedUser && d.expectedUser!==user.id)
     return c.json({error:'La sesión cambió. Volvé a abrir Hormiga.'},403);
+  const problem=referenceError(user.householdId,d);
+  if(problem)return c.json({error:problem},400);
   if (d.eventId && d.type !== 'gasto') return c.json({ error: 'Los eventos se asignan a gastos.' }, 400);
   try { validateEvent(user.householdId, d.eventId ?? null); }
   catch (error) { if (error instanceof EventError || error instanceof ExpenseError) return c.json({ error: error.message }, 400); throw error; }
@@ -112,6 +115,7 @@ transactionRoutes.post('/', async (c) => {
 
     toAccountId = d.toAccountId;
     currencyTo = d.currencyTo ?? dest[0].currency;
+    if(dest[0].archived || dest[0].currency!==currencyTo)return c.json({error:'Cuenta o moneda de destino inválida.'},400);
     // Si no aclaran cuánto llega, asumimos misma moneda y mismo monto.
     amountToMinor = d.amountTo != null
       ? Math.abs(parseAmountToMinor(d.amountTo))
@@ -287,6 +291,8 @@ transactionRoutes.patch('/:id', async (c) => {
     .limit(1)
     .all();
   if (existing.length === 0) return c.json({ error: 'No encontrado' }, 404);
+  const problem=referenceError(user.householdId,{...d,type:existing[0].type});
+  if(problem)return c.json({error:problem},400);
   if (d.eventAllInstallments && d.eventId === undefined) return c.json({ error: 'Falta el evento a aplicar a las cuotas.' }, 400);
   if (d.eventId !== undefined) {
     if (existing[0].type !== 'gasto') return c.json({ error: 'Los eventos se asignan a gastos.' }, 400);

@@ -1,3 +1,5 @@
+import {useDraftLock} from '../lib/useDraftLock';
+import {confirmEntry} from '../lib/confirm';
 import { draftStore,type Entry,type Favorite } from '../lib/draft-store';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth, useRefresh } from '../App';
@@ -17,6 +19,13 @@ export default function TextCapture() {
   const [categories,setCategories]=useState<Category[]>([]);
   const [drafts,setDrafts]=useState<Draft[]>([]);
   const [operation,setOperation]=useState('');
+  const owns=useDraftLock(drafts.length?operation:'');
+  useEffect(()=>{
+    if(!owns||!operation||!drafts.length)return;
+    const current=store.list().find(e=>e.id===operation);
+    if(!current){setDrafts([]);setText('');setOperation('');return;}
+    setDrafts(current.rows);setUncertain(!!current.confirmed);
+  },[owns,operation,store]);
   const [last,setLast]=useState('');
   const [busy,setBusy]=useState(false);
   const [uncertain,setUncertain]=useState(false);
@@ -33,17 +42,20 @@ export default function TextCapture() {
       for(const entry of entries){
         if(!entry.confirmed || !active)continue;
         try {
-          await api.confirmCapture(entry.id,entry.confirmed,me!.user.id);
+          await confirmEntry(store,entry,me!.user.id);
           if(!active)return;
-          store.remove(entry.id);
+
           setSaved(store.list());
+          window.dispatchEvent(new Event('hormiga-queue'));
           setSuccess('Se sincronizó una carga pendiente.');
           setOperation(current=>{
             if(current===entry.id) return '';
             return current;
           });
           bump();
-        }catch { /* La operación sigue visible para revisar o reintentar. */ }
+        }catch(e) {
+          if(active && e instanceof ApiError && e.status===400){setError(e.message+' Revisá el borrador o abrí +.');setSaved(store.list());}
+        }
       }
     }
     void flush();
@@ -66,10 +78,13 @@ export default function TextCapture() {
       try {store.cache(a,c);} catch {setError(storageError);}
     }).catch(()=>{});
     void refresh();
+    const sync=()=>{try{setSaved(store.list());}catch{setError(storageError);}};
+    window.addEventListener('storage',sync);
+    window.addEventListener('hormiga-queue',sync);
     const status=()=>{setOnline(navigator.onLine);if(navigator.onLine) void refresh();};
     window.addEventListener('online',status);
     window.addEventListener('offline',status);
-    return ()=>{active=false;window.removeEventListener('online',status);window.removeEventListener('offline',status);};
+    return ()=>{active=false;window.removeEventListener('storage',sync);window.removeEventListener('hormiga-queue',sync);window.removeEventListener('online',status);window.removeEventListener('offline',status);};
   },[store]);
 
   function resume(entry:Entry) {
@@ -131,22 +146,22 @@ export default function TextCapture() {
     }
     if(!selected.length) return;
     const entry={id:operation,text,rows:drafts,confirmed:selected};
-    try {persist(entry);} catch {setError(storageError);return;}
-    if(!navigator.onLine){setUncertain(true);setError('En cola. Se sincronizará con conexión al abrir Inicio.');return;}
+    setUncertain(true);
     setBusy(true);setError('');
     try {
-      const result=await api.confirmCapture(operation,selected,me!.user.id);
-      store.remove(operation);setSaved(store.list());
+      const result=await confirmEntry(store,entry,me!.user.id);
+      setSaved(store.list());
       const amounts=(['ARS','USD'] as const).filter(c=>result.totals[c]).map(c=>money(result.totals[c],c));
       setSuccess((result.ids.length===1?'Gasto guardado':result.ids.length+' gastos guardados')+' · '+amounts.join(' y '));
       setLast(text.trim());setText('');setDrafts([]);setUncertain(false);
       bump();
     } catch(e) {
       if(e instanceof ApiError && e.status===400) {
-        try {store.unlock(entry);setSaved(store.list());setUncertain(false);setError(e.message);}
+        try {setSaved(store.list());setUncertain(false);setError(e.message);}
         catch {setError(storageError);}
       }
       else {
+        try {setSaved(store.list());if(!store.pending(operation)){setUncertain(false);setError(storageError);return;}}catch{setError(storageError);return;}
         setUncertain(true);
         setError('Sin respuesta del servidor. Reintentá esta misma confirmación para evitar duplicados.');
       }
@@ -163,10 +178,11 @@ export default function TextCapture() {
         maxLength={800} value={text} disabled={busy} onChange={e=>setText(e.target.value)}/>
       <button className="btn-primary" disabled={busy || !text.trim()}>Revisar</button>
     </form> : <>
+      {!owns && <p>Esperando el cierre del borrador en otra pestaña.</p>}
       <h2 className="font-bold">Revisá antes de guardar</h2>
       <p className="break-words text-sm">{text}</p>
       <p className="text-xs">{uncertain?'Confirmación pendiente. Reintentá al recuperar conexión.':'Borrador local · solo se registra al confirmar.'}</p>
-      {drafts.map((d,i)=><fieldset key={i} disabled={busy||uncertain} className="space-y-2 border-t pt-2">
+      {drafts.map((d,i)=><fieldset key={i} disabled={!owns||busy||uncertain} className="space-y-2 border-t pt-2">
         <label className="flex items-center gap-2 font-medium">
           <input type="checkbox" checked={d.selected} onChange={e=>update(i,{selected:e.target.checked})}/>
           Gasto {i+1}
@@ -206,11 +222,11 @@ export default function TextCapture() {
         <button className="btn-ghost" disabled={busy} onClick={()=>{
           setDrafts([]);setText('');setError('');setUncertain(false);
         }}>Dejar pendiente</button>
-        <button className="btn-primary flex-1" disabled={busy||!drafts.some(d=>d.selected)} onClick={save}>
+        <button className="btn-primary flex-1" disabled={!owns||busy||!drafts.some(d=>d.selected)} onClick={save}>
           {busy?'Guardando…':uncertain?'Reintentar':'Confirmar · '+drafts.filter(d=>d.selected).length}
         </button>
       </div>
-      {!uncertain && <button className="text-sm underline" disabled={busy} onClick={()=>{store.remove(operation);setSaved(store.list());setDrafts([]);setText('');setError('');}}>Descartar borrador</button>}
+      {owns && !uncertain && <button className="text-sm underline" disabled={busy} onClick={()=>{store.remove(operation);setSaved(store.list());setDrafts([]);setText('');setError('');}}>Descartar borrador</button>}
     </>}
     {!drafts.length && <div className="flex flex-wrap gap-2">
       <button className="chip bg-slate-100 dark:bg-slate-800" onClick={()=>quick()}>Carga rápida</button>

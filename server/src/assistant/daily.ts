@@ -19,25 +19,33 @@ function facts(home:string,day:string) {
 }
 export function runDaily(now=new Date()) {
   const {day,time}=clock(now);
-  const due=sqlite.prepare(`SELECT p.user_id AS user,u.household_id AS home
-    FROM assistant_preferences p JOIN users u ON u.id=p.user_id
-    WHERE p.enabled=1 AND p.at_time<=? AND NOT EXISTS (
-      SELECT 1 FROM daily_digests d WHERE d.user_id=u.id AND d.day=?
-    )`).all(time,day) as Array<{user:string;home:string}>;
+  const due=sqlite.prepare(`SELECT p.user_id AS user,u.household_id AS home,p.at_time AS at,p.next_day AS next
+    FROM assistant_preferences p JOIN users u ON u.id=p.user_id WHERE p.enabled=1`)
+    .all() as Array<{user:string;home:string;at:string;next:string|null}>;
   let created=0;
-  for(const {home,user} of due){
-    try {
-      created+=sqlite.transaction(()=>{
-        const report=facts(home,day);
-        return sqlite.prepare(`INSERT INTO daily_digests(user_id,household_id,day,created_at,facts_json)
-          SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM assistant_preferences
-            WHERE user_id=? AND enabled=1 AND at_time<=?)
-          ON CONFLICT(user_id,day) DO NOTHING`)
-          .run(user,home,day,now.getTime(),JSON.stringify(report),user,time).changes;
-      }).immediate();
-    } catch {
-      // A missing receipt stays due on the next tick. Never log the underlying financial data.
-      console.error('[daily] Informe pendiente, se reintentará.');
+  for(const {home,user,at,next} of due){
+    let cursor=next??day;
+    // Limit work per tick. The next tick resumes at the durable cursor.
+    for(let i=0;i<7 && (cursor<day || (cursor===day && at<=time));i++){
+      const following=new Date(Date.parse(cursor+'T00:00Z')+86400000).toISOString().slice(0,10);
+      try {
+        sqlite.prepare(`INSERT INTO daily_attempts VALUES(?,?,1,?)
+          ON CONFLICT(user_id,day) DO UPDATE SET attempts=attempts+1,last_attempt=excluded.last_attempt`)
+          .run(user,cursor,now.getTime());
+        created+=sqlite.transaction(()=>{
+          const claimed=sqlite.prepare(`UPDATE assistant_preferences SET next_day=?
+            WHERE user_id=? AND enabled=1 AND at_time=? AND (next_day=? OR next_day IS NULL)`)
+            .run(following,user,at,cursor);
+          if(!claimed.changes)return 0;
+          const report=facts(home,cursor);
+          return sqlite.prepare(`INSERT INTO daily_digests VALUES(?,?,?,?,?)
+            ON CONFLICT(user_id,day) DO NOTHING`).run(user,home,cursor,now.getTime(),JSON.stringify(report)).changes;
+        }).immediate();
+        cursor=following;
+      } catch {
+        console.error('[daily] Informe pendiente, se reintentará.');
+        break;
+      }
     }
   }
   return created;

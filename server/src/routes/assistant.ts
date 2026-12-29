@@ -23,9 +23,10 @@ assistantRoutes.post('/daily',async c=>{
     .safeParse(await c.req.json().catch(()=>null));
   if(!input.success)return c.json({error:'Horario inválido.'},400);
   const user=c.get('user');
-  sqlite.prepare(`INSERT INTO assistant_preferences VALUES (?,?,?,?)
-    ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,at_time=excluded.at_time,updated_at=excluded.updated_at`)
-    .run(user.id,Number(input.data.enabled),input.data.at,Date.now());
+  sqlite.prepare(`INSERT INTO assistant_preferences(user_id,enabled,at_time,updated_at,next_day) VALUES (?,?,?,?,?)
+    ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,at_time=excluded.at_time,updated_at=excluded.updated_at,
+    next_day=CASE WHEN assistant_preferences.enabled=1 AND excluded.enabled=1 THEN assistant_preferences.next_day ELSE excluded.next_day END`)
+    .run(user.id,Number(input.data.enabled),input.data.at,Date.now(),clock(new Date()).day);
   return c.json(dailyStatus(user.householdId,user.id));
 });
 assistantRoutes.post('/checkin',async c=>{

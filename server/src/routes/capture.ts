@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { requireAuth, type AppEnv } from '../auth.js';
 import { db, sqlite } from '../db/index.js';
 import { transactions } from '../db/schema.js';
-import { saveExpense, ExpenseError } from '../expenses.js';
+import {referenceError} from '../lib/references.js';
+import {validateEvent,setTransactionEvent,EventError} from '../events.js';
+import { saveExpense, ExpenseError,expenseSchema } from '../expenses.js';
 import { getRateForDate, householdRateType } from '../fx/rates.js';
 import { resolveMerchant } from './transactions.js';
 
@@ -19,6 +21,7 @@ const batch = z.object({
     accountId:z.string().min(1),
     categoryId:z.string().min(1).nullable(),
     concept:text, merchant:text, recipient:text,
+    expense:expenseSchema.optional(),note:z.string().max(2000).optional(),eventId:z.string().nullable().optional(),
     paidByUserId:z.string().min(1),
   }).strict()).min(1).max(10),
 }).strict();
@@ -47,17 +50,22 @@ captureRoutes.post('/confirm',async c=>{
       const totals={ARS:0,USD:0};
       const rateType=householdRateType(home);
       for (const d of drafts) {
-        if (!sqlite.prepare('SELECT 1 FROM accounts WHERE id=? AND household_id=? AND currency=? AND archived=0')
-          .get(d.accountId,home,d.currency)) throw new ExpenseError('Revisá cuenta y moneda.');
-        if (!sqlite.prepare('SELECT 1 FROM users WHERE id=? AND household_id=?').get(d.paidByUserId,home))
-          throw new ExpenseError('Elegí un pagador del hogar.');
+        const problem=referenceError(home,d);
+        if(problem)throw new ExpenseError(problem);
+        validateEvent(home,d.eventId??null);
+        if(d.expense){
+          if(d.expense.categoryId!==d.categoryId || d.expense.concept!==d.concept || d.expense.recipient!==d.recipient)
+            throw new ExpenseError('El detalle no coincide con el gasto.');
+          for(const part of d.expense.parts) if(referenceError(home,part))throw new ExpenseError('Categoría inválida en el desglose.');
+        }
         const row=db.insert(transactions).values({
           householdId:home, type:'gasto', date:d.date, accountId:d.accountId,
           amountMinor:d.amountMinor,currency:d.currency,categoryId:d.categoryId,
-          merchantId:resolveMerchant(home,d.merchant),paidByUserId:d.paidByUserId,
+          note:d.note??null,merchantId:resolveMerchant(home,d.merchant),paidByUserId:d.paidByUserId,
           createdByUserId:user,usdRateMinor:getRateForDate(rateType,d.date),
         }).returning().get();
-        saveExpense(home,row.id,{
+        if(d.eventId)setTransactionEvent(row.id,d.eventId);
+        saveExpense(home,row.id,d.expense??{
           concept:d.concept,categoryId:d.categoryId,recipient:d.recipient,
           reviewed:!!d.concept,parts:[],quantity:null,unit:'',
         });
@@ -72,7 +80,7 @@ captureRoutes.post('/confirm',async c=>{
     if (!result) return c.json({error:'La operación ya fue confirmada con otros datos. Revisá Movimientos.'},409);
     return c.json(result);
   } catch(e) {
-    if(e instanceof ExpenseError) return c.json({error:e.message},400);
+    if(e instanceof ExpenseError || e instanceof EventError) return c.json({error:e.message},400);
     throw e;
   }
 });

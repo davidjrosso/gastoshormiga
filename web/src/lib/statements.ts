@@ -14,6 +14,27 @@ export type {
 } from '../../../server/src/statements/model';
 export { summarize, holderKey, proportionalAllocation } from '../../../server/src/statements/model';
 const base = `${import.meta.env.BASE_URL}api/statements`.replace(/\/{2,}/g, '/');
+type Match={key:string;token:string;bank:string;date:string;close:string;amount:number;currency:string;holder:string;
+  options:Array<{id:string;date:string;label:string;allowed:boolean}>};
+class MatchRequest extends Error {constructor(public match:Match){super('Revisá las coincidencias.');}}
+async function reconcile<T>(send:(choices:unknown[])=>Promise<T>){
+  const choices:unknown[]=[];
+  for(;;){
+    try{return await send(choices);}
+    catch(e){
+      if(!(e instanceof MatchRequest))throw e;
+      const m=e.match;
+      const list=m.options.map((o,i)=>(i+1)+'. '+o.date+' · '+o.label+(o.allowed?'':' (otro pagador)')).join('\n');
+      const answer=window.prompt(m.date+' · '+m.bank+' · '+m.holder+' · '+money(m.amount,m.currency)+
+        '\n¿Ya lo cargaste? Escribí el número para vincular y pasar la imputación al cierre '+m.close+
+        '. Se conserva el detalle manual.\n'+list+'\n0 = otra compra, conservar ambas. Cancelar = no confirmar.');
+      if(answer===null || !/^\d+$/.test(answer.trim()))throw Error('Conciliación cancelada. No se incorporaron gastos.');
+      const index=Number(answer);
+      if(index && !m.options[index-1]?.allowed)throw Error('Selección inválida o pagador distinto.');
+      choices.push({key:m.key,token:m.token,transactionId:index?m.options[index-1].id:null});
+    }
+  }
+}
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${base}${path}`, {
     ...options,
@@ -25,6 +46,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         : undefined,
   });
   const data = await response.json().catch(() => ({ error: 'Respuesta invalida del servidor.' }));
+  if(response.status===409 && data.candidate)throw new MatchRequest(data.candidate);
   if (!response.ok)
     throw new ApiError(data.error ?? 'No se pudo completar la operacion.', response.status);
   return data;
@@ -39,7 +61,7 @@ export interface StatementListItem {
 export const statements = {
   movementSettings: () => request<{ users: { id: string; name: string }[]; mappings: { holder: string; userId: string | null }[] }>('/movement-settings'),
   configureMovements: (id: string, mappings: { holder: string; userId: string | null }[]) =>
-    request<{ created: number; linked: number; deferred: boolean }>(`/${id}/movements`, { method: 'POST', body: JSON.stringify(mappings) }),
+    reconcile(choices=>request<{ created: number; linked: number; deferred: boolean }>(`/${id}/movements`, { method: 'POST', body: JSON.stringify({mappings,choices}) })),
   list: () => request<StatementListItem[]>(''),
   get: (id: string) => request<StatementRecord>(`/${id}`),
   importJson: (body:string)=>request<{record:StatementRecord;duplicate:boolean}>('/import-json',{method:'POST',body}),
@@ -54,10 +76,10 @@ export const statements = {
   parse: (text: string) =>
     request<StatementDocument>('/parse', { method: 'POST', body: JSON.stringify({ text }) }),
   save: (record: StatementRecord, confirm: boolean) =>
-    request<StatementRecord>(`/${record.id}`, {
+    reconcile(choices=>request<StatementRecord>(`/${record.id}`, {
       method: 'PUT',
-      body: JSON.stringify({ revision: record.revision, document: record.document, confirm }),
-    }),
+      body: JSON.stringify({ revision: record.revision, document: record.document, confirm,choices }),
+    })),
   settle: (id: string, entry: Settlement) =>
     request<StatementRecord>(`/${id}/settlements`, { method: 'POST', body: JSON.stringify(entry) }),
   removeSettlement: (id: string, entry: string) =>

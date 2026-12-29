@@ -7,6 +7,7 @@ export type Draft = {
   currency:'ARS'|'USD'|''; method:string; selected:boolean;
 };
 export type Confirmation = Omit<Draft,'amount'|'method'|'selected'|'currency'> & {
+  expense?:import('./api').ExpenseDetails; note?:string; eventId?:string|null;
   amountMinor:number; currency:'ARS'|'USD';
 };
 

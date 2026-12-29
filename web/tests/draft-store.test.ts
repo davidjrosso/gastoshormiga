@@ -39,3 +39,18 @@ test('A04 conserva operación, aísla perfiles y no almacena saldos ni montos en
   open().clearManual(manual.operationId);
   assert.equal(open().manual(),null);
 });
+
+test('una segunda pestaña no puede reemplazar ni descartar el lote enviado',()=>{
+  const map=new Map<string,string>();
+  const open=()=>draftStore('home','one',()=>({get length(){return map.size},key:(i:number)=>[...map.keys()][i]??null,
+    setItem:(k:string,v:string)=>map.set(k,v),getItem:(k:string)=>map.get(k)??null,
+    removeItem:(k:string)=>map.delete(k),clear:()=>map.clear()} as Storage));
+  const entry={id:'a',rows:[],text:'x',confirmed:[{amountMinor:250,currency:'ARS' as const,date:'2026-01-02',concept:'Café',
+    accountId:'a',merchant:'',recipient:'',categoryId:null,paidByUserId:'one'}]};
+  open().freeze(entry);
+  assert.throws(()=>open().freeze({...entry,confirmed:[]}));
+  open().remove('a');
+  assert.deepEqual(open().list(),[entry]);
+  open().complete('a');
+  assert.deepEqual(open().list(),[]);
+});

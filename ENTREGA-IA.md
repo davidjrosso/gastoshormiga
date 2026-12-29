@@ -1,8 +1,12 @@
 # Hormiga IA · Continuidad para desarrollo
 
-Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.10 · SQLite v12. Desarrollo detenido para auditoría de ChatGPT. Sin merge a main ni despliegue.
+Rama `docs/plan-v0.9` · Base `d076126` (0.8.0) · Versión 0.9.0-alpha.11 · SQLite v13. El punto de partida auditado fue c21e4d4. Sin merge a main ni despliegue.
 
-## Alcance de la auditoría
+## Piloto · primera entrega
+
+Consultar [BACKLOG](docs/BACKLOG.md). La fase 1 unifica las confirmaciones manuales y de texto, incorpora conciliación explícita por cuenta y monto y reanuda informes atrasados. El arranque migra automáticamente. Usar exclusivamente bases aisladas.
+
+## Archivo de la auditoría anterior
 
 Compará `534bfc5` con la punta de `docs/plan-v0.9`. Alpha.10 actualiza versiones y documentación. El último cambio funcional es `920c5f1`.
 
@@ -13,7 +17,7 @@ Compará `534bfc5` con la punta de `docs/plan-v0.9`. Alpha.10 actualiza versione
 | `2b7d4e8` | Consultas de solo lectura, correspondencia entre cifras y movimientos, agenda optativa y un informe por usuario y fecha argentina. |
 | `920c5f1` | Borrador del formulario manual, fuente visible al importar y preguntas de seguimiento por mes o moneda. |
 
-El primer paso es auditar y reportar hallazgos. Esperá indicaciones de David antes de implementar más cambios.
+La auditoría de alpha.10 habilitó las tres fases siguientes en desarrollo.
 
 ## Cómo retomar
 
@@ -33,7 +37,7 @@ La carga rápida y por texto guarda borradores y favoritos en el dispositivo. El
 
 ## Entorno y verificación
 
-**El arranque migra automáticamente a SQLite v12**. v10 agrega comprobantes de operación, v11 la fuente del resumen y v12 preferencias, informes y registros diarios. Usá una ruta `DATABASE_PATH` temporal independiente y datos sintéticos. No arranques esta rama sobre una base existente sin copia consistente y ensayo. El binario 0.8.0 rechaza v12. No mezcles la v3 de `feat/importar-resumen`.
+**El arranque migra automáticamente a SQLite v13**. v10 agrega comprobantes de operación, v11 la fuente del resumen y v12 preferencias, informes y registros diarios. Usá una ruta `DATABASE_PATH` temporal independiente y datos sintéticos. No arranques esta rama sobre una base existente sin copia consistente y ensayo. El binario 0.8.0 rechaza v12. No mezcles la v3 de `feat/importar-resumen`.
 
 Con Node ≥22.13.0, ejecutá en `server/` los comandos `npm run typecheck`, `npm test` y `npm run build`. En `web/` ejecutá `npm test` y `npm run build` con `APP_BASE=hormiga`. Sincronizá ambas versiones y lockfiles con cada cambio.
 

@@ -319,6 +319,19 @@ const MIGRATIONS: string[] = [
     user_id TEXT NOT NULL REFERENCES users(id), day TEXT NOT NULL, PRIMARY KEY(user_id,day)
   );
   `,
+  // v13
+  `
+  CREATE TABLE card_manual_matches (
+    transaction_id TEXT PRIMARY KEY REFERENCES transactions(id),
+    original_date TEXT NOT NULL, original_rate INTEGER, actor TEXT, matched_at INTEGER NOT NULL
+  );
+  ALTER TABLE assistant_preferences ADD COLUMN next_day TEXT;
+  UPDATE assistant_preferences SET next_day=date('now','-3 hours') WHERE enabled=1;
+  CREATE TABLE daily_attempts (
+    user_id TEXT NOT NULL, day TEXT NOT NULL, attempts INTEGER NOT NULL,
+    last_attempt INTEGER NOT NULL, PRIMARY KEY(user_id,day)
+  );
+  `,
 ];
 
 export function runMigrations(db: BetterSqlite3.Database): { from: number; to: number } {

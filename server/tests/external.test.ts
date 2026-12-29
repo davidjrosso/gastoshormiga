@@ -65,3 +65,37 @@ test('diferencia y posible duplicado requieren intervención',async()=>{
   assert.equal(record.document.lines[3].treatment,'pending');
   assert.throws(()=>saveStatement(f.householdId,record.id,1,{...record.document,accountId:f.accountId,reviewConfirmed:true},true),/saldo/);
 });
+
+test('Visa de otro banco con reverso, intereses, impuesto, pago y cuotas',async()=>{
+  const {f,data,load}=setup();
+  data.brand='Visa';data.issuer='Banco Sur';
+  const line=data.lines[1];
+  data.lines.push({...line,description:'Devolución',kind:'reintegro',amountMinor:-500,line:4,installment:null},
+    {...line,description:'IVA',kind:'impuesto',holder:null,amountMinor:100,line:5,installment:null},
+    {...line,description:'Financiación',kind:'interes',holder:null,amountMinor:400,line:6,installment:null});
+  data.holders[0].subtotals[0].amountMinor=11845;
+  const {record:r}=await load();
+  for(const l of r.document.lines.filter(l=>l.treatment==='pending')){
+    l.treatment='allocate';l.allocations=[{holder:'Titular A',amountMinor:l.amountMinor}];
+  }
+  configureMovements(f.householdId,r.id,[{holder:'Titular A',userId:f.userId}],f.userId);
+  saveStatement(f.householdId,r.id,1,{...r.document,accountId:f.accountId,reviewConfirmed:true},true);
+  assert.deepEqual(sqlite.prepare("SELECT sum(amount_minor) AS total,count(*) AS n FROM transactions WHERE household_id=? AND currency='ARS'").get(f.householdId),{total:12345,n:4});
+});
+for(const link of [true,false])test('conciliación explícita de descripciones distintas, vincular='+link,async()=>{
+  const {f,load}=setup();
+  const {record:r}=await load();
+  configureMovements(f.householdId,r.id,[{holder:'Titular A',userId:f.userId}],f.userId);
+  const id='manual-'+f.userId;
+  sqlite.prepare("INSERT INTO transactions(id,household_id,type,date,account_id,amount_minor,currency,note,paid_by_user_id) VALUES(?,?,'gasto','2026-10-02',?,12345,'ARS','Compra del barrio',?)")
+    .run(id,f.householdId,f.accountId,f.userId);
+  const doc={...r.document,accountId:f.accountId,reviewConfirmed:true};
+  let match:{key:string;token:string}|undefined;
+  try{saveStatement(f.householdId,r.id,1,doc,true);}catch(e){match=(e as {candidate:typeof match}).candidate;}
+  assert.ok(match);
+  const choice={key:match.key,token:match.token,transactionId:link?id:null};
+  assert.throws(()=>saveStatement(f.householdId,r.id,1,doc,true,f.userId,[{...choice,transactionId:'ajeno'}]));
+  saveStatement(f.householdId,r.id,1,doc,true,f.userId,[choice]);
+  assert.deepEqual(sqlite.prepare("SELECT count(*) n FROM transactions WHERE household_id=? AND currency='ARS'").get(f.householdId),{n:link?1:2});
+  assert.deepEqual(sqlite.prepare('SELECT date,note FROM transactions WHERE id=?').get(id),{date:link?'2026-10-30':'2026-10-02',note:'Compra del barrio'});
+});

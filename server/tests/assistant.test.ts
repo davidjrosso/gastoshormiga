@@ -36,6 +36,7 @@ test('A07–09 informes optativos por usuario y día argentino, sin duplicar ni 
   const prefs=(at:string,enabled=true)=>assistantRoutes.request('/daily',{method:'POST',headers,body:JSON.stringify({enabled,at})});
   assert.equal((await prefs('24:00')).status,400);
   assert.equal((await prefs('20:30')).status,200);
+  sqlite.prepare("UPDATE assistant_preferences SET next_day='2026-10-01' WHERE user_id=?").run(f.userId);
   assert.equal(runDaily(before),0);
   addTx(f,{date:'2026-10-01',amountMinor:314});
   assert.equal(runDaily(after),1);
@@ -45,9 +46,12 @@ test('A07–09 informes optativos por usuario y día argentino, sin duplicar ni 
   assert.equal(dailyStatus(f.householdId,f.otherUserId,after).reports.length,0);
   assert.equal(runDaily(new Date('2026-10-02T23:31:00Z')),1);
   assert.equal(status().reports[0].facts[0].today.count,0);
+  // Tres cierres perdidos durante una interrupción se recuperan al reiniciar.
+  assert.equal(runDaily(new Date('2026-10-05T23:31:00Z')),3);
+  assert.equal(runDaily(new Date('2026-10-05T23:32:00Z')),0);
   await prefs('20:30',false);
   assert.equal(runDaily(new Date('2026-10-03T23:31:00Z')),0);
-  assert.equal(status().reports.length,2);
+  assert.equal(status().reports.length,5);
   const day=clock(new Date()).day;
   const check=await assistantRoutes.request('/checkin',{method:'POST',headers,body:JSON.stringify({day,checked:true})});
   assert.equal((await check.json() as {checked:boolean}).checked,true);

@@ -101,7 +101,7 @@ export default function Assistant({onView}:{onView:View}) {
         })}>{daily.checked?'Hoy informaste que no tuviste gastos · Deshacer':'Hoy no tuve gastos'}</button>
         {daily.reports.map(r=><details key={r.day} className="rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
           <summary className="cursor-pointer font-semibold">{r.day} · {new Date(r.createdAt).toLocaleTimeString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit'})}</summary>
-          <p className="mt-2">Gastos imputados del hogar al generar el informe. Mes parcial.</p>
+          <p className="mt-2">Gastos imputados del hogar. Generado el {new Date(r.createdAt).toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})}. Cobertura parcial.</p>
           {!r.facts.some(f=>f.today.count) && <p>{daily.checked && r.day===daily.day?'Sin gastos informados por vos.':'Sin registros con fecha de ese día. Revisá si falta cargar algo.'}</p>}
           {r.facts.filter(f=>f.count).map(f=><div className="mt-2" key={f.currency}>
             <strong>{f.currency} · Día {money(f.today.totalMinor,f.currency)} · Mes {money(f.totalMinor,f.currency)}</strong>

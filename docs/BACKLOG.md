@@ -2,9 +2,18 @@
 
 Rige [HORMIGA_IA.md](HORMIGA_IA.md) sobre [PLAN_V0.9.md](PLAN_V0.9.md). Cada versión alpha se prueba con datos sintéticos. Ninguna implica autorización de producción.
 
-## Corte 0.9.0-alpha.10 · Auditoría previa a continuar
+## Piloto desde c21e4d4
 
-Los cambios funcionales llegan hasta alpha.9. Alpha.10 conserva SQLite v12 y prepara la revisión de [los cuatro commits de implementación](../ENTREGA-IA.md). El desarrollo queda en pausa hasta la devolución de la auditoría.
+### Fase 1 · alpha.11 · SQLite v13
+
+- Confirmación común en /api/capture/confirm, incluyendo desgloses, evento y nota. La cola conserva el cuerpo hasta recibir éxito o rechazo de validación. Una respuesta incierta conserva la clave. Web Locks coordina editores y envíos entre pestañas que lo soportan. La unicidad final es por operación, usuario y hogar en SQLite. Dos operaciones independientes con el mismo importe pueden ser compras reales.
+- Revisión al incorporar tarjetas. Se proponen gastos sin vincular de la misma cuenta, moneda e importe en la fecha de cierre o a tres días de la compra. Elegí el candidato para conservar su ID y detalle e imputarlo al cierre, o 0 para mantener ambos. Se conserva la fecha y cotización anterior en card_manual_matches. Se rechaza un pagador diferente. No se fusionan automáticamente compras ni se buscan importes aproximados.
+- El cursor persistente next_day se actualiza en la transacción del informe. Se recuperan hasta siete fechas por usuario en cada pasada, con conteo de intentos. El informe recuperado utiliza el registro disponible al recalcularlo. La recuperación comienza al habilitar la preferencia o migrar a v13.
+- Pruebas sintéticas de Visa y Mastercard, discrepancias de descripción, reversos, impuestos, intereses, cuotas, pagos, reinicios y dos sesiones. Pendiente validación Android real, con varias pestañas y cortes de red.
+
+## Archivo · corte 0.9.0-alpha.10
+
+Los cambios funcionales llegan hasta alpha.9. Alpha.10 conserva SQLite v12 y prepara la revisión de [los cuatro commits de implementación](../ENTREGA-IA.md). La auditoría de este corte ya finalizó.
 
 | Hito | Estado y siguiente entrega |
 |---|---|

@@ -1,3 +1,4 @@
+import {referenceError} from '../lib/references.js';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -30,6 +31,7 @@ export function generateRecurring(householdId: string, period: string, userId?: 
   const rateType = householdRateType(householdId);
 
   for (const rule of rules) {
+    if(referenceError(householdId,rule))continue;
     if (rule.lastGeneratedPeriod === period) continue;
     // No adelantamos meses futuros.
     if (period > todayISO().slice(0, 7)) continue;
@@ -97,6 +99,8 @@ recurringRoutes.post('/', async (c) => {
     .safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return c.json({ error: parsed.error.issues[0].message }, 400);
 
+  const problem=referenceError(user.householdId,parsed.data);
+  if(problem)return c.json({error:problem},400);
   const row = db
     .insert(recurringRules)
     .values({
@@ -118,6 +122,11 @@ recurringRoutes.post('/', async (c) => {
 recurringRoutes.patch('/:id', async (c) => {
   const user = c.get('user');
   const body = await c.req.json().catch(() => ({}));
+  const current=db.select().from(recurringRules).where(and(eq(recurringRules.id,c.req.param('id')),eq(recurringRules.householdId,user.householdId))).get();
+  if(!current)return c.json({error:'No encontrada'},404);
+  if(body.accountId!==undefined || body.currency!==undefined)return c.json({error:'Cuenta y moneda no son editables.'},400);
+  const problem=referenceError(user.householdId,{...current,categoryId:body.categoryId,paidByUserId:body.paidByUserId});
+  if(problem)return c.json({error:problem},400);
   const updates: Record<string, unknown> = {};
   if (body.description != null) updates.description = body.description;
   if (body.amount != null) updates.amountMinor = Math.abs(parseAmountToMinor(body.amount));

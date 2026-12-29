@@ -17,7 +17,7 @@ import {
   saveStatement,
   configureMovements,
 } from '../statements/repository.js';
-import { MovementError, movementSettings } from '../statements/movements.js';
+import { MatchRequired, MovementError, movementSettings } from '../statements/movements.js';
 import { documentSchema, settlementSchema } from '../statements/validation.js';
 
 export const statementRoutes = new Hono<AppEnv>();
@@ -34,6 +34,7 @@ statementRoutes.use(
   }),
 );
 statementRoutes.onError((e, c) => {
+  if(e instanceof MatchRequired)return c.json({error:e.message,candidate:e.candidate},409);
   if (e instanceof MovementError) return c.json({ error: e.message }, 409);
   if (e instanceof LedgerError) return c.json({ error: e.message }, e.status);
   if (e instanceof z.ZodError)
@@ -48,9 +49,11 @@ statementRoutes.onError((e, c) => {
 });
 statementRoutes.get('/', (c) => c.json(listStatements(c.get('user').householdId)));
 statementRoutes.get('/movement-settings', (c) => c.json(movementSettings(c.get('user').householdId)));
+const decisions=z.array(z.object({key:z.string(),token:z.string(),transactionId:z.string().min(1).nullable()}).strict()).max(1000).default([]);
 statementRoutes.post('/:id/movements', async (c) => {
-  const mappings = z.array(z.object({ holder: z.string().min(1).max(200), userId: z.string().min(1).nullable() })).max(100).parse(await c.req.json());
-  return c.json(configureMovements(c.get('user').householdId, c.req.param('id'), mappings, c.get('user').id));
+  const input=await c.req.json();
+  const mappings = z.array(z.object({ holder: z.string().min(1).max(200), userId: z.string().min(1).nullable() })).max(100).parse(Array.isArray(input)?input:input.mappings);
+  return c.json(configureMovements(c.get('user').householdId, c.req.param('id'), mappings, c.get('user').id,decisions.parse(input.choices)));
 });
 statementRoutes.get('/:id', (c) =>
   c.json(getStatement(c.get('user').householdId, c.req.param('id'))),
@@ -103,7 +106,7 @@ statementRoutes.put('/:id', async (c) => {
     .object({
       revision: z.number().int().positive(),
       document: documentSchema,
-      confirm: z.boolean(),
+      confirm: z.boolean(),choices:decisions,
     })
     .parse(await c.req.json());
   return c.json(
@@ -113,7 +116,7 @@ statementRoutes.put('/:id', async (c) => {
       body.revision,
       body.document,
       body.confirm,
-      c.get('user').id,
+      c.get('user').id,body.choices,
     ),
   );
 });

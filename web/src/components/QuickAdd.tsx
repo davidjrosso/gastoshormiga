@@ -1,3 +1,6 @@
+import {useDraftLock} from '../lib/useDraftLock';
+import {confirmEntry} from '../lib/confirm';
+import {cents,type Draft} from '../lib/capture';
 import {draftStore} from '../lib/draft-store';
 import ExpenseFields, { emptyExpense } from './ExpenseFields';
 import CategoryIcon from './CategoryIcon';
@@ -19,7 +22,14 @@ type Kind = 'gasto' | 'ingreso' | 'transferencia';
  * Por eso: monto enfocado al abrir, categorías como botones (no un desplegable),
  * fecha de hoy por defecto y escondida, y guardar disponible apenas hay monto.
  */
-export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+type Props={onClose:()=>void;onSaved:()=>void};
+export default function QuickAdd(props:Props){
+  const {me}=useAuth();
+  const own=useDraftLock('manual-'+me!.user.id);
+  if(!own)return <div className="fixed inset-x-4 top-20 z-50 card">Esperando que se cierre la carga manual en otra pestaña. <button className="underline" onClick={props.onClose}>Volver</button></div>;
+  return <ManualEditor {...props}/>;
+}
+function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const {me}=useAuth();
   const store=useMemo(()=>draftStore(me!.household.id,me!.user.id,()=>localStorage),[me!.household.id,me!.user.id]);
   const [restored]=useState(()=>{try{return store.manual();}catch{return null;}});
@@ -51,16 +61,27 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [locked,setLocked]=useState(()=>{try{return !!store.pending(operationId);}catch{return false;}});
+  useEffect(()=>{
+    if(!locked)return;
+    const sync=()=>{
+      if(store.pending(operationId))return;
+      if(store.manual()?.operationId===operationId)setLocked(false);
+      else onClose();
+    };
+    window.addEventListener('storage',sync);window.addEventListener('hormiga-queue',sync);
+    return ()=>{window.removeEventListener('storage',sync);window.removeEventListener('hormiga-queue',sync);};
+  },[locked,operationId,store,onClose]);
   const [storageError,setStorageError]=useState(false);
   const hasInput=!!(amount||expense.concept||expense.parts.length||note||merchantName||expense.categoryId);
   useEffect(()=>{
-    if(kind!=='gasto')return;
+    if(kind!=='gasto'||locked||busy)return;
     try {
       if(hasInput)store.saveManual({operationId,expense,amount,date,accountId,merchantName,eventId,paidByUserId,note});
       else store.clearManual(operationId);
       setStorageError(false);
     }catch {setStorageError(true);}
-  },[kind,hasInput,operationId,expense,amount,date,accountId,merchantName,eventId,paidByUserId,note,store]);
+  },[locked,busy,kind,hasInput,operationId,expense,amount,date,accountId,merchantName,eventId,paidByUserId,note,store]);
   function discard(){
     if(busy)return;
     if(kind==='gasto') {
@@ -119,16 +140,29 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
     setError(null);
     setBusy(true);
     try {
-      await api.createTransaction({
-        operationId:kind==='gasto'?operationId:otherIds[kind],expectedUser:me!.user.id,
+      if(kind==='gasto'){
+        const amountMinor=cents(amount);
+        if(!amountMinor||!fromAccount||!date){setError('Revisá monto, cuenta y fecha.');return;}
+        const currency=fromAccount.currency as 'ARS'|'USD';
+        const {concept,recipient,categoryId:category}=expense;
+        const row:Draft={amount,accountId,categoryId:category,concept,recipient,merchant:merchantName,
+          date,currency,paidByUserId,method:'',selected:true};
+        const entry=store.pending(operationId)??{id:operationId,text:'Gasto manual',rows:[row],confirmed:[{
+          date,accountId,amountMinor,currency,categoryId:category,concept,recipient,merchant:merchantName,paidByUserId,
+          note,eventId,expense:{...expense,reviewed:expense.reviewed && !!concept.trim()},
+        }]};
+        setLocked(true);
+        await confirmEntry(store,entry,me!.user.id);
+      } else await api.createTransaction({
+        operationId:otherIds[kind],expectedUser:me!.user.id,
         type: kind,
-        ...(kind==='gasto'?{expense:{...expense,reviewed:expense.reviewed && !!expense.concept.trim()}}:{}),
+
         amount,
         currency: fromAccount?.currency ?? 'ARS',
         date,
         accountId,
-        categoryId: kind === 'gasto' ? expense.categoryId : kind === 'transferencia' ? null : categoryId,
-        eventId: kind === 'gasto' ? eventId : null,
+        categoryId:kind==='transferencia'?null:categoryId,
+        eventId:null,
         merchantName: merchantName || null,
         note: note || null,
         paidByUserId: paidByUserId || null,
@@ -140,12 +174,16 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
             }
           : {}),
       });
-      if(kind==='gasto') {
-        try {store.clearManual(operationId);} catch {setStorageError(true);}
-      }
+
       onSaved();
       onClose();
     } catch (err) {
+      if(kind==='gasto'){
+        const pending=!!store.pending(operationId);
+        setLocked(pending);
+        window.dispatchEvent(new Event('hormiga-queue'));
+        if(pending){setError('Confirmación pendiente. Se reintentará con los mismos datos al volver a Inicio.');return;}
+      }
       setError(err instanceof ApiError ? err.message : 'No se pudo guardar');
     } finally {
       setBusy(false);
@@ -160,6 +198,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
 
+        <fieldset disabled={locked||busy} className="min-w-0">
         {kind==='gasto' && hasInput && <div className="mb-2 flex items-center justify-between text-sm">
           <span>{storageError?'No se pudo guardar el borrador local.':restored?'Borrador recuperado · revisá la fecha':'Borrador guardado en este dispositivo'}</span>
           <button type="button" className="underline" onClick={discard}>Descartar</button>
@@ -345,6 +384,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
           </button>
         )}
 
+        </fieldset>
         {error && (
           <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
             {error}
@@ -354,7 +394,7 @@ export default function QuickAdd({ onClose, onSaved }: { onClose: () => void; on
         <div className="sticky bottom-0 mt-4 flex gap-2 bg-slate-100 py-3 dark:bg-slate-950">
           <button className="btn-ghost flex-1" disabled={busy} onClick={onClose}>{kind==='gasto'&&hasInput?'Dejar pendiente':'Cancelar'}</button>
           <button className="btn-primary flex-[2]" onClick={save} disabled={busy || !amount || !fromAccount}>
-            {busy ? 'Guardando…' : kind==='gasto' && (!expense.reviewed || !expense.concept.trim() ||
+            {busy ? 'Guardando…' : locked?'Reintentar confirmación': kind==='gasto' && (!expense.reviewed || !expense.concept.trim() ||
               (expense.parts.length ? expense.parts : [expense]).some(p=>!p.categoryId || !p.recipient.trim()))
               ? 'Guardar para revisar' : 'Guardar'}
           </button>

@@ -42,17 +42,35 @@ test('A02 lote inválido se revierte completo y admite corrección',async()=>{
 test('A16 restaurar instantánea sintética v9 y migrar de nuevo conserva originales',()=>{
   const db=new Database(':memory:');
   runMigrations(db);
-  db.exec("DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE capture_receipts; PRAGMA user_version=9; INSERT INTO households(id,name) VALUES('test','Casa')");
+  db.exec("DROP TABLE statement_sources; DROP TABLE daily_checkins; DROP TABLE daily_digests; DROP TABLE assistant_preferences; DROP TABLE daily_attempts; DROP TABLE card_manual_matches; DROP TABLE capture_receipts; PRAGMA user_version=9; INSERT INTO households(id,name) VALUES('test','Casa')");
   const snapshot=db.serialize();
   const restored=new Database(snapshot);
   try {
     assert.equal(restored.pragma('user_version',{simple:true}),9);
     const before=restored.prepare('SELECT * FROM households').all();
     for(const copy of [db,restored]) {
-      assert.deepEqual(runMigrations(copy),{from:9,to:12});
+      assert.deepEqual(runMigrations(copy),{from:9,to:13});
       assert.deepEqual(copy.prepare('SELECT * FROM households').all(),before);
       assert.equal(copy.pragma('integrity_check',{simple:true}),'ok');
       assert.deepEqual(copy.pragma('foreign_key_check'),[]);
     }
   } finally {db.close();restored.close();}
+});
+
+test('mismo hogar, sesión distinta y reenvío de un desglose congelado',async()=>{
+  const f=makeHousehold(),operationId=randomUUID();
+  const extra={concept:'Comida',recipient:'Hogar',categoryId:f.categoryId,unit:'',quantity:null};
+  const draft={date:'2026-02-10',currency:'ARS',amountMinor:300,accountId:f.accountId,paidByUserId:f.userId,
+    concept:extra.concept,categoryId:f.categoryId,recipient:extra.recipient,merchant:'Local',note:'Prueba',
+    expense:{...extra,reviewed:true,parts:[{...extra,amountMinor:100},{...extra,amountMinor:200}]}};
+  const send=(user:string,note='Prueba')=>captureRoutes.request('/confirm',{method:'POST',
+    headers:{cookie:'hormiga_session='+makeSession(user),'Content-Type':'application/json'},
+    body:JSON.stringify({operationId,expectedUser:f.userId,drafts:[{...draft,note}]})});
+  assert.equal((await send(f.otherUserId)).status,403);
+  const a=await send(f.userId);
+  assert.equal(a.status,200);
+  assert.deepEqual(await a.json(),await (await send(f.userId)).json());
+  assert.equal((await send(f.userId,'distinto')).status,409);
+  const report=expenseOverview(f.householdId,'2026-02','ARS','booked');
+  assert.equal(report.count,1);assert.equal(report.totalMinor,300);assert.equal(report.items.length,2);
 });
