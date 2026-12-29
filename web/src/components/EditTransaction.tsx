@@ -115,6 +115,7 @@ export default function EditTransaction({
               : `${tx.type === 'ingreso' ? 'Ingreso' : 'Gasto'} · ${tx.accountName ?? ''}`}
           </p>
         </header>
+        {tx.fixedPeriod&&<p className="mb-3 text-sm">Pago del fijo de {tx.fixedPeriod}. Al corregir fecha o importe se conserva el período del vencimiento.</p>}
         {tx.statementId && <p className="mb-3 text-sm text-ink-mute">Vinculado a resumen de tarjeta</p>}
 
         <div className="card">
@@ -183,7 +184,7 @@ export default function EditTransaction({
               {miembros.map((m) => (
                 <button
                   key={m.id}
-                  disabled={!!tx.statementId}
+                  disabled={!!tx.statementId||!!tx.fixedPeriod}
                   onClick={() => setPaidByUserId(paidByUserId === m.id ? null : m.id)}
                   className={`chip ring-1 ${
                     paidByUserId === m.id

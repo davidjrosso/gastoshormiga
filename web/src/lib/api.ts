@@ -65,6 +65,7 @@ export interface Account {
   name: string;
   type: string;
   currency: string;
+  openingBalanceMinor?: number;
   balanceMinor: number;
 }
 
@@ -132,6 +133,7 @@ export interface ExpenseOverview {
  balances:Array<{currency:'ARS'|'USD';incomeMinor:number;expenseMinor:number}>;
 }
 export interface Transaction {
+  fixedPeriod?:string|null;
   effective?:boolean;
   expense: ExpenseDetails | null;
   eventId: string | null;
@@ -341,6 +343,7 @@ export const api = {
     post<FxRate[]>('/analytics/fx/manual', data),
 
   accounts: () => get<Account[]>('/accounts'),
+  setOpening:(id:string,openingBalance:string,expectedOpeningMinor:number)=>patch<unknown>(`/accounts/${id}`,{openingBalance,expectedOpeningMinor}),
   createAccount: (data: { name: string; type: string; currency: string; openingBalance?: string }) =>
     post<unknown>('/accounts', data),
   categories: (includeArchived = false) =>
@@ -388,7 +391,7 @@ export const api = {
   createTransaction: (data: Record<string, unknown>) => post<Transaction>('/transactions', data),
   updateTransaction: (id: string, data: TransactionEdit) =>
     patch<Transaction>(`/transactions/${id}`, data),
-  deleteTransaction: (id: string) => del<{ ok: true }>(`/transactions/${id}`),
+  deleteTransaction: (id: string,period?:string|null) => del<{ ok: true }>(`/transactions/${id}`+(period?'?reopenFixed='+encodeURIComponent(period):'')),
 
   recurring: () => get<RecurringRule[]>('/recurring'),
   createRecurring: (data: {

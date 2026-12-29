@@ -62,10 +62,10 @@ export default function Movimientos() {
     finally { setBusy(false); }
   }
 
-  async function remove(id: string) {
-    if (!confirm('¿Borrar este movimiento?')) return;
-    await api.deleteTransaction(id);
-    bump();
+  async function remove(t: Transaction) {
+    if (!confirm(t.fixedPeriod?'¿Borrar el pago del fijo de '+t.fixedPeriod+'? El vencimiento volverá a quedar pendiente.':'¿Borrar este movimiento?')) return;
+    try{await api.deleteTransaction(t.id,t.fixedPeriod);bump();}
+    catch(e){setError(e instanceof Error?e.message:'Revisá el movimiento antes de reintentar.');}
   }
 
   // Agrupamos por día para que la lista se lea como un extracto y no como
@@ -219,7 +219,7 @@ export default function Movimientos() {
                 </button>
 
                 <button
-                  onClick={() => remove(t.id)}
+                  onClick={() => remove(t)}
                   disabled={!!t.statementId}
                   title={t.statementId ? 'Vinculado a resumen confirmado' : 'Borrar movimiento'}
                   className="shrink-0 px-1 text-lg text-slate-300 hover:text-red-500 dark:text-slate-600"

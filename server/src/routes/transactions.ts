@@ -226,6 +226,7 @@ transactionRoutes.get('/', (c) => {
   const rows = db
     .select({
       tx: transactions,
+      fixedPeriod:sql<string|null>`(SELECT period FROM fixed_payments WHERE transaction_id=${transactions.id})`,
       effective:sql<number>`EXISTS(SELECT 1 FROM effective_transactions x WHERE x.id=${transactions.id})`,
       categoryName: categories.name,
       categoryColor: categories.color,
@@ -252,7 +253,7 @@ transactionRoutes.get('/', (c) => {
       const expense=r.tx.type==='gasto'?expenseDetails(r.tx.id,r.tx.categoryId,r.categoryName,r.merchantName):null;
       const displayCategory=expense?.categoryId?(sqlite.prepare('SELECT name FROM categories WHERE id=? AND household_id=?').get(expense.categoryId,user.householdId) as {name:string}|undefined)?.name:null;
       return ({
-      ...r.tx,effective:!!r.effective,
+      ...r.tx,fixedPeriod:r.fixedPeriod,effective:!!r.effective,
       expense,
       categoryName: expense ? (expense.parts.length ? 'Compra desglosada' : displayCategory ?? 'Sin categoría') : r.categoryName,
       categoryColor: r.categoryColor,
@@ -281,7 +282,7 @@ const updateSchema = z.object({
   expense: expenseSchema.optional(),
   conceptAllInstallments: z.boolean().optional(),
   amount: z.union([z.string(), z.number()]).optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida').optional(),
+  date: z.string().date('Fecha inválida').optional(),
   categoryId: z.string().nullable().optional(),
   merchantName: z.string().nullable().optional(),
   note: z.string().nullable().optional(),
@@ -350,6 +351,15 @@ transactionRoutes.patch('/:id', async (c) => {
 
   try {
     const row = sqlite.transaction(() => {
+      const payment=sqlite.prepare('SELECT period FROM fixed_payments WHERE household_id=? AND transaction_id=?').get(user.householdId,id);
+      if(payment){
+        if(d.date && d.date>todayISO())throw new ExpenseError('Un pago confirmado no puede quedar en el futuro.');
+        if(d.paidByUserId!==undefined && d.paidByUserId!==existing[0].paidByUserId)
+          throw new ExpenseError('El pagador está vinculado al fijo.');
+        if(updates.amountMinor!==undefined&&!Number.isSafeInteger(updates.amountMinor))throw new ExpenseError('Importe inválido.');
+        sqlite.prepare('UPDATE fixed_payments SET paid_date=coalesce(?,paid_date),paid_minor=coalesce(?,paid_minor) WHERE household_id=? AND transaction_id=?')
+          .run(updates.date??null,updates.amountMinor??null,user.householdId,id);
+      }
       if (d.eventId !== undefined) {
         if (d.eventAllInstallments) assignEvent(user.householdId, [id], d.eventId, true);
         else setTransactionEvent(id, d.eventId);
@@ -376,11 +386,22 @@ transactionRoutes.delete('/:id', (c) => {
   if (sqlite.prepare(`SELECT 1 FROM card_movement_links l JOIN transactions t ON t.id = l.transaction_id
     WHERE t.id = ? AND t.household_id = ?`).get(id, user.householdId))
     return c.json({ error: 'Este movimiento esta vinculado a un resumen confirmado y no se puede borrar por separado.' }, 409);
+  return sqlite.transaction(()=>{
+  const payment=sqlite.prepare('SELECT period,rule_id FROM fixed_payments WHERE household_id=? AND transaction_id=?')
+    .get(user.householdId,id) as {period:string;rule_id:string}|undefined;
+  if((payment?.period??'')!==(c.req.query('reopenFixed')??''))
+    return c.json({error:'El vínculo cambió. Actualizá y confirmá la reapertura del fijo.'},409);
+  if(payment && !sqlite.prepare('SELECT 1 FROM recurring_rules WHERE id=? AND household_id=? AND active=1').get(payment.rule_id,user.householdId))
+    return c.json({error:'No se puede reabrir un fijo inactivo o eliminado.'},409);
+  if(sqlite.prepare('SELECT 1 FROM fixed_payments WHERE household_id=? AND legacy_id=? AND transaction_id<>?').get(user.householdId,id,id))
+    return c.json({error:'El registro original respalda un pago vinculado.'},409);
   const deleted = db
     .delete(transactions)
     .where(and(eq(transactions.id, id), eq(transactions.householdId, user.householdId)))
     .returning()
     .all();
   if (deleted.length === 0) return c.json({ error: 'No encontrado' }, 404);
+  if(payment)sqlite.prepare('UPDATE recurring_rules SET last_generated_period=(SELECT max(period) FROM fixed_payments WHERE household_id=? AND rule_id=?) WHERE household_id=? AND id=?').run(user.householdId,payment.rule_id,user.householdId,payment.rule_id);
   return c.json({ ok: true });
+  }).immediate();
 });

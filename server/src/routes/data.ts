@@ -18,6 +18,11 @@ dataRoutes.get('/accounts', (c) => {
   return c.json(accountBalances(user.householdId));
 });
 
+const openingBalance=z.union([
+  z.string().trim().regex(/^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$|^-?\d+\.\d{1,2}$/),
+  z.number().finite().multipleOf(0.01)
+]).transform(v=>parseAmountToMinor(v)).refine(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e14);
+
 dataRoutes.post('/accounts', async (c) => {
   const user = c.get('user');
   const parsed = z
@@ -25,7 +30,7 @@ dataRoutes.post('/accounts', async (c) => {
       name: z.string().trim().min(1).max(100),
       type: z.enum(['efectivo', 'banco', 'tarjeta', 'ahorro', 'inversion']),
       currency: z.enum(['ARS', 'USD']).default('ARS'),
-      openingBalance: z.union([z.string(), z.number()]).optional(),
+      openingBalance: openingBalance.optional(),
     })
     .safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return c.json({ error: parsed.error.issues[0].message }, 400);
@@ -38,9 +43,7 @@ dataRoutes.post('/accounts', async (c) => {
       type: parsed.data.type,
       currency: parsed.data.currency,
       sortOrder: 10,
-      openingBalanceMinor: parsed.data.openingBalance != null
-        ? parseAmountToMinor(parsed.data.openingBalance)
-        : 0,
+      openingBalanceMinor: parsed.data.openingBalance ?? 0,
     })
     .returning()
     .all()[0];
@@ -50,21 +53,27 @@ dataRoutes.post('/accounts', async (c) => {
 
 dataRoutes.patch('/accounts/:id', async (c) => {
   const user = c.get('user');
-  const body = await c.req.json().catch(() => ({}));
+  const input=z.object({name:z.string().trim().min(1).max(100).optional(),archived:z.boolean().optional(),
+    openingBalance:openingBalance.optional(),expectedOpeningMinor:z.number().int().safe().optional()
+  }).strict().safeParse(await c.req.json().catch(()=>null));
+  if(!input.success)return c.json({error:'Revisá el saldo inicial y los datos de la cuenta.'},400);
+  const body=input.data;
   const updates: Record<string, unknown> = {};
   if (body.name != null) updates.name = body.name;
   if (body.archived != null) updates.archived = Boolean(body.archived);
   if (body.openingBalance != null) {
-    updates.openingBalanceMinor = parseAmountToMinor(body.openingBalance);
+    updates.openingBalanceMinor = body.openingBalance;
   }
   if (Object.keys(updates).length === 0) return c.json({ error: 'Nada para actualizar' }, 400);
 
   const row = db
     .update(accounts)
     .set(updates)
-    .where(and(eq(accounts.id, c.req.param('id')), eq(accounts.householdId, user.householdId)))
+    .where(and(eq(accounts.id, c.req.param('id')), eq(accounts.householdId, user.householdId),
+      body.expectedOpeningMinor===undefined?undefined:eq(accounts.openingBalanceMinor,body.expectedOpeningMinor)))
     .returning()
     .all();
+  if(!row.length&&body.expectedOpeningMinor!==undefined)return c.json({error:'El saldo inicial cambió. Actualizá la lista antes de guardar.'},409);
   if (row.length === 0) return c.json({ error: 'No encontrada' }, 404);
   return c.json(row[0]);
 });

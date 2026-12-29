@@ -13,6 +13,7 @@ export interface AccountBalance {
   name: string;
   type: string;
   currency: string;
+  openingBalanceMinor: number;
   balanceMinor: number;
 }
 
@@ -52,6 +53,7 @@ export function accountBalances(householdId: string): AccountBalance[] {
       name: a.name,
       type: a.type,
       currency: a.currency,
+      openingBalanceMinor:a.opening_balance_minor,
       balanceMinor: a.opening_balance_minor + m.income - m.expense - m.out + m.incoming,
     };
   });
