@@ -1,3 +1,4 @@
+import {dayLabel} from '../lib/format';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useRefresh } from '../App';
@@ -29,7 +30,7 @@ export default function Installments({ period, months = 6, paidBy = '', eventId 
         {!data.sources.length ? <p className="mt-3 text-sm">Confirmá un resumen e incorporá sus consumos al hogar desde <Link className="text-ant underline" to="/tarjetas">Tarjetas</Link>.</p>
           : <>
             <p className="mt-2 text-xs text-ink-mute dark:text-slate-400">
-              Base: {data.sources.map(source => `${source.accountName}, cierre ${source.closeDate}`).join(' · ')}.
+              Base: {data.sources.map(source => `${source.accountName}, cierre ${dayLabel(source.closeDate)}`).join(' · ')}.
             </p>
             {data.sources.some(source => !source.hasHouseholdMovements) && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
               Hay tarjetas cuyo último resumen no tiene consumos incorporados al hogar. Revisá <Link className="underline" to="/tarjetas">Tarjetas</Link> para incluirlas.
@@ -60,7 +61,7 @@ export default function Installments({ period, months = 6, paidBy = '', eventId 
             <details className="mt-3 text-xs text-ink-mute dark:text-slate-400">
               <summary className="cursor-pointer">Resúmenes usados y alcance</summary>
               <ul className="mt-2 space-y-2">{data.sources.map(source => <li key={source.statementId}>
-                {source.accountName}: cierre {source.closeDate}, vencimiento {source.dueDate}.
+                {source.accountName}: cierre {dayLabel(source.closeDate)}, vencimiento {dayLabel(source.dueDate)}.
                 {!source.hasHouseholdMovements && ' Sin consumos incorporados al hogar: no genera proyección.'}
               </li>)}</ul>
               <p className="mt-2">Cada nuevo resumen confirmado reemplaza la base de esa tarjeta. Si falta un resumen, la estimación puede estar desactualizada. No incluye nuevas compras, cargos futuros ni adicionales en Solo liquidación. Los dólares se muestran sin convertir.</p>

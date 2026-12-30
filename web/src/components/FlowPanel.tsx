@@ -1,3 +1,5 @@
+import {dayLabel} from '../lib/format';
+import DateInput from './DateInput';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useAuth,useRefresh} from '../App';
@@ -36,7 +38,7 @@ export default function FlowPanel({period,currency}:{period:string;currency:'ARS
       <p>Pagos de tarjeta por transferencia · {amount(data.debtPaid)}</p>
       <p className="text-xs">Al pagar un resumen transferí el dinero a la tarjeta. El pago reduce deuda y queda fuera del resultado.</p>
       <div className="border-t pt-2">
-        <p>Disponible registrado al {data.cutoff}</p>
+        <p>Disponible registrado al {dayLabel(data.cutoff)}</p>
         <strong className="block break-all text-xl">{amount(data.available)}</strong>
         <p className="text-xs">Efectivo y bancos activos · saldo inicial y movimientos acumulados. Depende de las cargas y transferencias registradas.</p>
       </div>
@@ -44,7 +46,7 @@ export default function FlowPanel({period,currency}:{period:string;currency:'ARS
       <details>
         <summary className="cursor-pointer py-1">Fijos por confirmar · {amount(data.planned)}</summary>
         {data.fixed.map(p=><div key={p.stamp} className="border-t py-2">
-          <p>{p.date} · {p.description} · {amount(p.amountMinor)}</p>
+          <p>{dayLabel(p.date)} · {p.description} · {amount(p.amountMinor)}</p>
           <p>{accounts.find(a=>a.accountId===p.accountId)?.name} · {me?.members.find(m=>m.id===p.paidByUserId)?.displayName??'Compartido'}</p>
           {!!p.legacy&&<p>Generado anteriormente · revisar pago</p>}
           <PayFixed item={p} period={period} currency={currency} today={data.today}/>
@@ -84,13 +86,13 @@ function PayFixed({item,period,currency,today}:{item:Flow['fixed'][number];perio
     <div className="grid grid-cols-2 gap-2">
       <label>Importe real · {currency}<input className="input" inputMode="decimal" value={value}
         onChange={e=>{setValue(e.target.value);setMatch(undefined);setError('');}}/></label>
-      <label className="min-w-0">Fecha de pago<input type="date" className="input min-w-0" max={today} value={date}
+      <label className="min-w-0">Fecha de pago<DateInput className="input min-w-0" max={today} value={date}
         onChange={e=>{setDate(e.target.value);setMatch(undefined);setError('');}}/></label>
     </div>
     {error&&<p role="alert">{error}</p>}
     {!!match?.candidates?.length&&<p className="text-xs">Vincular conserva la fecha de imputación y el detalle del movimiento existente.</p>}
     {match?.candidates?.map(c=><button key={c.id} className="block w-full rounded-xl border p-3 text-left disabled:opacity-50"
-      disabled={!c.allowed} onClick={()=>void pay(c.id)}>{c.allowed?'Vincular sin duplicar':'No vinculable'} · {c.label}</button>)}
+      disabled={!c.allowed} onClick={()=>void pay(c.id)}>{c.allowed?'Vincular sin duplicar':'No vinculable'} · {dayLabel(c.label)}</button>)}
     <button className="btn-primary w-full" disabled={!amountMinor||!date||date>today} onClick={()=>void pay()}>
       {match?'Es otro pago · Registrar ':'Confirmar pago · '}{money(amountMinor,currency)}
     </button>

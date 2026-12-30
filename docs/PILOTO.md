@@ -1,4 +1,4 @@
-# Hormiga 0.9.0-beta.3 · Piloto local privado
+# Hormiga 0.9.0-beta.4 · Piloto local privado
 
 Para el VPS consultar la [propuesta pendiente de aprobación](VPS_PILOTO.md). Para el teléfono usar la [lista de pruebas físicas](ANDROID.md).
 

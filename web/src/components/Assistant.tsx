@@ -1,3 +1,5 @@
+import {argentinaDate} from '../lib/format';
+import {dayLabel} from '../lib/format';
 import {useEffect,useState} from 'react';
 import PeriodAnswer from './PeriodAnswer';
 import TextCapture from './TextCapture';
@@ -48,7 +50,7 @@ export default function Assistant({onView,onOpen,expanded=false}:{onView:View;on
           : /\b(?:este mes|(?:el )?mes (?:pasado|anterior)|(?:en )?\d{4}-\d{2})\b/gi;
         question=previous.replace(omit,'').replace(/[¿?]/g,'').trim()+' '+change;
       }
-      const action=await api.interpret(question);
+      const action=await api.interpret(question.replace(/\b(\d{2})\/(\d{2})\/(\d{2})\b/g, '20$3-$2-$1'));
       if(action.tool==='draft'){
         if(proposal)throw Error('Terminá de revisar la propuesta anterior.');
         setProposal(question.replace(/^(anot[aá]|carg[aá]|compr[eé]|registr[aá]) /i,'Gasté '));setMessage('');return;
@@ -74,7 +76,7 @@ export default function Assistant({onView,onOpen,expanded=false}:{onView:View;on
     </button>
     {daily?.notice && <p role="status" className="mt-2 text-sm">Recordatorio · Revisá si cargaste todos los gastos de hoy.</p>}
     {open && <div className="mt-3 space-y-3">
-      <p className="text-sm">Probá “Gastos del 2026-01-01 al 2026-01-15”, un nombre exacto por mes o “Gasté 3500 en café”. Por defecto, todos los destinatarios en ARS.</p>
+      <p className="text-sm">Probá “Gastos del 01/01/26 al 15/01/26”, un nombre exacto por mes o “Gasté 3500 en café”. Por defecto, todos los destinatarios en ARS.</p>
       <form onSubmit={e=>{e.preventDefault();ask(message);}} className="flex gap-2">
         <input className="input min-w-0" maxLength={240} value={message} aria-label="Consulta de gastos"
           placeholder="¿Cuánto gasté hoy?" onChange={e=>setMessage(e.target.value)}/>
@@ -94,7 +96,7 @@ export default function Assistant({onView,onOpen,expanded=false}:{onView:View;on
       </div>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {chat.map(({question,answer:a},i)=><article key={i} className="space-y-1 rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
-        <p className="break-words font-semibold">{question}</p>
+        <p className="break-words font-semibold">{dayLabel(question)}</p>
         <p>{a.query.period} · {a.query.currency} · Imputado · {a.scope}</p>
         {a.count?<><p className="text-xl font-bold">{money(a.totalMinor,a.query.currency)}</p>
           <p>{a.count} mov. · Principales grupos por neto</p>
@@ -127,8 +129,8 @@ export default function Assistant({onView,onOpen,expanded=false}:{onView:View;on
           setDaily(await api.checkin(daily.day,!daily.checked));
         })}>{daily.checked?'Hoy informaste que no tuviste gastos · Deshacer':'Hoy no tuve gastos'}</button>
         {daily.reports.map(r=><details key={r.day} className="rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
-          <summary className="cursor-pointer font-semibold">{r.day} · {new Date(r.createdAt).toLocaleTimeString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit'})}</summary>
-          <p className="mt-2">Gastos imputados del hogar. Generado el {new Date(r.createdAt).toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})}. Cobertura parcial.</p>
+          <summary className="cursor-pointer font-semibold">{dayLabel(r.day)} · {new Date(r.createdAt).toLocaleTimeString('es-AR',{timeZone:'America/Argentina/Buenos_Aires',hour:'2-digit',minute:'2-digit'})}</summary>
+          <p className="mt-2">Gastos imputados del hogar. Generado el {argentinaDate(r.createdAt)}. Cobertura parcial.</p>
           {!r.facts.some(f=>f.today.count) && <p>{daily.checked && r.day===daily.day?'Sin gastos informados por vos.':'Sin registros con fecha de ese día. Revisá si falta cargar algo.'}</p>}
           {r.facts.filter(f=>f.count).map(f=><div className="mt-2" key={f.currency}>
             <strong>{f.currency} · Día {money(f.today.totalMinor,f.currency)} · Mes {money(f.totalMinor,f.currency)}</strong>

@@ -31,11 +31,18 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      useCredentials: true,
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
         // start_url y scope tienen que apuntar al subdirectorio, o Android
         // instala la PWA apuntando a la raíz del server, donde vive otra app.
         start_url: APP_BASE,
+        id: APP_BASE,
+        shortcuts: [{
+          name: 'Nuevo gasto',
+          url: APP_BASE + '?accion=gasto',
+          icons: [{src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png'}],
+        }],
         scope: APP_BASE,
         name: 'hormiga · economía de casa',
         short_name: 'hormiga',

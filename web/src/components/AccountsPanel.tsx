@@ -1,3 +1,4 @@
+import MobileSettings from './MobileSettings';
 import {useState,useEffect} from 'react';
 import {api,type Account} from '../lib/api';
 import {money,amountForInput} from '../lib/format';
@@ -38,7 +39,7 @@ export default function AccountsPanel(){
     }catch{setMessage('Actualizá la lista antes de volver a intentar.');}
     finally{setBusy(false);}
   }
-  return <details className="card">
+  return <><MobileSettings accounts={accounts}/><details className="card">
     <summary className="cursor-pointer font-semibold">Cuentas y tarjetas</summary>
     <p className="my-2 text-sm">El saldo inicial es el que tenías antes del primer movimiento. Cambiarlo ajusta la disponibilidad histórica sin generar ingresos. Para deuda inicial usá un valor negativo.</p>
     {message&&<p role="status" className="py-2">{message}</p>}
@@ -66,5 +67,5 @@ export default function AccountsPanel(){
       <button disabled={busy||!name.trim()} className="btn-primary">Crear cuenta</button>
 
     </form>
-  </details>;
+  </details></>;
 }

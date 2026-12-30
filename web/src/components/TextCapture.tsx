@@ -1,9 +1,12 @@
+import {dayLabel} from '../lib/format';
+import DateInput from './DateInput';
 import {useDraftLock} from '../lib/useDraftLock';
 import {confirmEntry} from '../lib/confirm';
 import { draftStore,type Entry,type Favorite } from '../lib/draft-store';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth, useRefresh } from '../App';
 import { api, ApiError, type Account, type Category } from '../lib/api';
+import {defaultAccount, mobileKey, preferences} from '../lib/mobile';
 import { cents, parseCapture, type Confirmation, type Draft } from '../lib/capture';
 import { money, todayISO } from '../lib/format';
 
@@ -107,7 +110,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
     if(text.trim()&&!cents(text)){setError('Para usar carga rápida escribí solo el monto. Para una descripción, tocá Revisar.');return;}
     const entry:Entry={id:crypto.randomUUID(),text:'',rows:[{
       amount:cents(text)?text:'',date:todayISO(),concept:'',merchant:'',recipient:'',
-      accountId:'',paidByUserId:me.user.id,categoryId:null,currency:'',method:'',selected:true,...f,
+      accountId:defaultAccount(accounts, preferences(mobileKey(me)).account),paidByUserId:me.user.id,categoryId:null,currency:'',method:'',selected:true,...f,
     }]};
     resume(entry);
     try {persist(entry);} catch {setError(storageError);}
@@ -117,7 +120,9 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
     setError(''); setSuccess(''); setBusy(true);
     try {
       if(text.trim()===last && !window.confirm('Ya confirmaste ese mensaje. ¿Es otra compra igual?')) return;
-      const rows=parseCapture(text,todayISO(),accounts,categories,me.user.id);
+      const preferred = preferences(mobileKey(me)).account;
+      const rows=parseCapture(text,todayISO(),accounts,categories,me.user.id).map(row =>
+        row.method || row.accountId ? row : {...row, accountId:defaultAccount(accounts, preferred, row.currency)});
       const entry={id:crypto.randomUUID(),text,rows};
       resume(entry);
       persist(entry);
@@ -175,7 +180,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
   return <section className="card space-y-2">
     {!online && <p role="status" className="text-sm">Sin conexión · borradores en este dispositivo</p>}
     {!drafts.length && saved.map(entry=><button key={entry.id} className="block w-full rounded-xl bg-amber-100 p-2 text-left text-sm text-amber-950" onClick={()=>resume(entry)}>
-      {entry.confirmed?'Pendiente de sincronizar':'Continuar borrador'} · {entry.rows[0]?.concept||entry.text||'Sin concepto'} · {entry.rows[0]?.date}
+      {entry.confirmed?'Pendiente de sincronizar':'Continuar borrador'} · {entry.rows[0]?.concept||entry.text||'Sin concepto'} · {dayLabel(entry.rows[0]?.date)}
     </button>)}
     {!drafts.length ? <form className="flex gap-2" onSubmit={e=>{e.preventDefault();void prepare();}}>
       <input className="input min-w-0" aria-label="Describí un gasto" placeholder={favorites.length?'Monto o descripción…':'Gasté 35 mil en nafta…'}
@@ -201,7 +206,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
               <input inputMode="decimal" className="input" value={d.amount} onChange={e=>update(i,{amount:e.target.value})}/>
             </label>
             <label className="min-w-0 text-sm">Fecha
-              <input type="date" className="input min-w-0 px-1" value={d.date} onChange={e=>update(i,{date:e.target.value})}/>
+              <DateInput className="input min-w-0 px-1" value={d.date} onChange={e=>update(i,{date:e.target.value})}/>
             </label>
           </div>
           <label className="block text-sm">Cuenta {d.method && '· '+d.method} {d.currency}
@@ -245,7 +250,7 @@ export default function TextCapture({initialText=''}:{initialText?:string}) {
         }}>×</button>
       </span>)}
     </div>}
-    {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+    {error && <p className="text-sm text-red-600" role="alert">{dayLabel(error)}</p>}
     {success && <p className="text-sm font-medium" role="status">{success}</p>}
     {!drafts.length && !success && <p className="text-xs text-ink-mute">Escribí o dictá con el teclado. El botón + abre la carga manual.</p>}
   </section>;

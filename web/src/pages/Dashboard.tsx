@@ -164,7 +164,7 @@ export default function Dashboard({assistant=false}:{assistant?:boolean}) {
           {m.parts.map((p,i)=><span className="mt-1 block" key={i}>
             {p.concept} · {p.categoryName}{m.parts.length>1 && ' · '+amount(p.amountMinor)}
             <span className="block text-xs text-ink-mute">{p.merchantName??'Sin comercio'} · {p.recipient==='Sin asignar'?'Destinatario pendiente':'Para '+p.recipient} · Pagó {p.paidBy}</span>
-            {p.statementId && <span className="block text-xs">{p.originalDescription} · Compra {p.purchaseDate} · Cierre {p.bookedDate}
+            {p.statementId && <span className="block text-xs">{p.originalDescription} · Compra {dayLabel(p.purchaseDate)} · Cierre {dayLabel(p.bookedDate)}
               {p.installment && ' · Cuota '+p.installment.n+'/'+p.installment.of}</span>}
             {p.needsReview && <span className="text-xs text-amber-700">Por revisar</span>}
           </span>)}

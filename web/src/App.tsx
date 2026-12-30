@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { launchExpense, mobileKey, preferences } from './lib/mobile';
+import { createContext, useRef, useCallback, useContext, useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { CreditCard, ShoppingCart } from 'lucide-react';
 import { ApiError, api, type Me } from './lib/api';
@@ -34,7 +35,8 @@ const RefreshContext = createContext<{ token: number; bump: () => void }>({
 export const useRefresh = () => useContext(RefreshContext);
 
 export default function App() {
-  const {pathname}=useLocation();
+  const {pathname, search}=useLocation();
+  const launched = useRef(false);
   const onStatements = pathname === '/tarjetas';
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,6 +68,12 @@ export default function App() {
       window.removeEventListener('online', reload);
     };
   }, [reload]);
+
+  useEffect(() => {
+    if (!me || launched.current) return;
+    launched.current = true;
+    if (launchExpense(pathname, search, preferences(mobileKey(me)).quickStart)) setAddOpen(true);
+  }, [me, pathname, search]);
 
   if (loading) {
     return (

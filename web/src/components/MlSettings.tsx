@@ -1,3 +1,4 @@
+import {argentinaDate} from '../lib/format';
 import { useCallback, useEffect, useState } from 'react';
 import { useShoppingApi, type MlStatus } from '../lib/ml';
 
@@ -41,7 +42,7 @@ export default function MlSettings() {
   const disconnect = () => run(async () => { setStatus(await api<MlStatus>('/stores/ml/connection', 'DELETE')); setMessage('Mercado Libre desconectado. Los productos elegidos se conservan.'); });
   return <section className="card space-y-2"><h2 className="label">Mercado Libre · Comparar con VEA</h2>
     {!status ? <p className="text-sm">Consultando…</p> : !status.configured ? <p className="text-sm">Mercado Libre no está configurado en el servidor.</p> : status.connected
-      ? <><p className="text-sm">Conectado por {status.connectedBy}{status.connectedAt ? ` · ${new Date(status.connectedAt).toLocaleDateString('es-AR')}` : ''}.</p>
+      ? <><p className="text-sm">Conectado por {status.connectedBy}{status.connectedAt ? ` · ${argentinaDate(status.connectedAt)}` : ''}.</p>
         <p className="text-xs text-ink-mute dark:text-slate-400">Hormiga solo consulta catálogo, ofertas Full y costos de envío a tu código postal. No compra ni lee tus compras.</p>
         <button className="btn-ghost text-sm" disabled={busy} onClick={() => void disconnect()}>Desconectar</button></>
       : <><p className="text-xs text-ink-mute dark:text-slate-400">Conectá tu cuenta para comparar la lista con ofertas Full. Vas a iniciar sesión en Mercado Libre, no en Hormiga.</p>

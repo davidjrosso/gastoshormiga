@@ -1,3 +1,4 @@
+import {dayLabel} from '../lib/format';
 import { useEffect,useState } from 'react';
 import { useRefresh } from '../App';
 import { api,type ExpenseOverview,type Transaction,type ExpenseItem } from '../lib/api';
@@ -29,10 +30,10 @@ export default function ConsumptionSummary({period,initialView='categories'}:{pe
   function detail(items:ExpenseItem[]) {
     return <div className="mt-2 divide-y dark:divide-slate-700">{items.map((item,i)=><button key={`${item.transactionId}-${i}`} type="button" disabled={loadingEdit} onClick={()=>edit(item.transactionId)} className="block w-full py-3 text-left text-sm">
       <div className="flex justify-between gap-2"><span className="font-medium break-words">{item.concept}</span><span className="shrink-0 tabular">{money(item.amountMinor,currency)}</span></div>
-      <p className="text-xs text-ink-mute">{item.date} · {item.categoryName} · Para {item.recipient} · Pagó {item.paidBy}</p>
+      <p className="text-xs text-ink-mute">{dayLabel(item.date)} · {item.categoryName} · Para {item.recipient} · Pagó {item.paidBy}</p>
       {item.quantity!==null&&<p className="text-xs">{item.quantity} {item.unit}</p>}
-      {item.installment&&<p className="text-xs">Cuota {item.installment.n}/{item.installment.of} · Compra {item.purchaseDate}</p>}
-      {item.statementId&&<p className="text-xs text-ink-mute break-words">Banco: {item.originalDescription} · Imputado {item.bookedDate}</p>}
+      {item.installment&&<p className="text-xs">Cuota {item.installment.n}/{item.installment.of} · Compra {dayLabel(item.purchaseDate)}</p>}
+      {item.statementId&&<p className="text-xs text-ink-mute break-words">Banco: {item.originalDescription} · Imputado {dayLabel(item.bookedDate)}</p>}
       {item.needsReview&&<p className="text-xs text-amber-700 dark:text-amber-300">Revisar concepto, categoría o destinatario →</p>}
     </button>)}</div>;
   }

@@ -1,8 +1,10 @@
-# Hormiga · 0.9.0-beta.3 · SQLite v16
+# Hormiga · 0.9.0-beta.4 · SQLite v16
 
 Prioridad actual · comprobar el uso real con un hogar de prueba. Mantener el foco en el piloto. La [ampliación](HORMIGA_IA.md) tiene prioridad sobre el [plan original](PLAN_V0.9.md).
 
 ## Disponible
+
+- Carga móvil con cuenta predeterminada, apertura configurable y acceso Nuevo gasto. Fechas DD/MM/AA. Preferencias por dispositivo, usuario y hogar.
 
 - Captura manual, texto, favoritos, borradores locales, reintento y coordinación entre pestañas. Gastos por moneda, categoría, subcategoría, comercio, concepto y destinatario. Evidencia paginada y navegación al movimiento.
 - Consultas de períodos, controles de cobertura, asistente simulado, propuestas sin escritura automática, informe diario con recuperación y recordatorios internos.
@@ -14,7 +16,7 @@ Prioridad actual · comprobar el uso real con un hogar de prueba. Mantener el fo
 
 ## Antes del uso real
 
-1. Confirmar el primer disparo por calendario y vigilar espacio, antigüedad de copias y renovación TLS.
+1. Primer respaldo programado verificado el 29/12/26. Vigilar espacio, antigüedad de copias y renovación TLS.
 2. Acordar retención, alarmas y destino cifrado separado del VPS.
 3. Completar la [lista Android](ANDROID.md) incluyendo cachés antiguas, borradores, dos sesiones, red inestable, PWA y tiempo de carga. Si se cambia de dominio, conciliar los pendientes desde el origen anterior.
 4. Revisar cargos divididos, diferencias de fecha, fijos modificados y pagos en moneda distinta. El disponible refleja registros locales y no certifica el saldo bancario ni el saldo total de deuda.
@@ -25,4 +27,4 @@ El siguiente hito será el [proveedor real de IA](PROVEEDOR_IA.md), con consenti
 
 ## Pruebas
 
-180 de servidor y 9 de web aprobadas, typechecks, compilaciones y ensayo adicional HTTPS y recuperación. Detalle y restricciones en [ENTREGA-IA.md](../ENTREGA-IA.md).
+180 de servidor y 13 de web aprobadas, typechecks, compilaciones y ensayo adicional HTTPS y recuperación. Detalle y restricciones en [ENTREGA-IA.md](../ENTREGA-IA.md).

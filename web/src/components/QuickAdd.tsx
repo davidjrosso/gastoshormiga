@@ -1,3 +1,6 @@
+import {dayLabel} from '../lib/format';
+import DateInput from './DateInput';
+import {defaultAccount, mobileKey, preferences} from '../lib/mobile';
 import {useDraftLock} from '../lib/useDraftLock';
 import {confirmEntry} from '../lib/confirm';
 import {cents,type Draft} from '../lib/capture';
@@ -41,7 +44,8 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [eventId, setEventId] = useState<string | null>(restored?.eventId??null);
   const [merchantName, setMerchantName] = useState(restored?.merchantName??'');
-  const [accountId, setAccountId] = useState(restored?.accountId??'');
+  const [preferred] = useState(() => preferences(mobileKey(me!)).account);
+  const [choice, setAccountId] = useState<string | undefined>(restored?.accountId || undefined);
   const [toAccountId, setToAccountId] = useState('');
   const [amountTo, setAmountTo] = useState('');
   const [date, setDate] = useState(restored?.date??todayISO());
@@ -57,6 +61,8 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Omit<Account,'balanceMinor'>[]>([]);
+  const accountId = choice ?? (kind === 'gasto' ? defaultAccount(accounts, preferred)
+    : accounts.length === 1 ? accounts[0].accountId : '');
   const [merchants, setMerchants] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,22 +103,22 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       setCategories(cached.categories);
       setAccounts(cached.accounts);
     }catch {setStorageError(true);}
-    Promise.all([api.categories(), api.accounts(), api.merchants()])
-      .then(([cats, accs, mers]) => {
-        setCategories(cats);
+    const offline = () => setError('Sin conexión. Podés dejar un borrador de gasto y volver a abrirlo con +.');
+    void api.categories().then(setCategories).catch(offline);
+    void api.merchants().then(rows => setMerchants(rows.map(m => m.name))).catch(() => {});
+    void api.accounts()
+      .then(accs => {
         setAccounts(accs);
-        setMerchants(mers.map((m) => m.name));
         if (accs.length > 0) {
-          if (accs.length===1 && !restored?.accountId) setAccountId(accs[0].accountId);
           const usd = accs.find((a) => a.currency === 'USD');
           if (usd) setToAccountId(usd.accountId);
         }
       })
-      .catch(() => setError('Sin conexión. Podés dejar un borrador de gasto y volver a abrirlo con +.'));
+      .catch(offline);
   }, []);
 
   useEffect(() => {
-    amountRef.current?.focus();
+    if (!locked) amountRef.current?.focus({preventScroll:true});
   }, []);
 
   const visibleCategories = useMemo(
@@ -193,7 +199,7 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={()=>{if(!busy)onClose();}}>
       <div
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-slate-100 p-4 dark:bg-slate-950"
+        className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-slate-100 p-4 dark:bg-slate-950"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
@@ -214,7 +220,7 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 setKind(k);setCategoryId(null);
                 setAmount(draft?.amount??'');setNote(draft?.note??'');setMerchantName(draft?.merchantName??'');
                 setDate(draft?.date??todayISO());setPaidByUserId(draft?.paidByUserId??me!.user.id);
-                setAccountId(draft?.accountId??(accounts.length===1?accounts[0].accountId:''));
+                setAccountId(draft?.accountId || undefined);
               }}
               className={`flex-1 rounded-lg py-2 text-sm font-semibold capitalize transition ${
                 kind === k
@@ -236,13 +242,20 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             ref={amountRef}
             id="amount"
             className="mt-1 w-full bg-transparent text-4xl font-bold tabular outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700"
-            inputMode="decimal"
+            inputMode="decimal" autoFocus={!locked} autoComplete="off" enterKeyHint={kind === 'gasto' ? 'send' : 'done'}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.repeat && !e.nativeEvent.isComposing && kind === 'gasto' &&
+                  !busy && !locked && amount && fromAccount) {
+                e.preventDefault();
+                void save();
+              }
+            }}
             placeholder="0"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
 
-          {kind!=='transferencia' && <label className="mt-3 block text-sm">Medio de pago · {date}
+          {kind!=='transferencia' && <label className="mt-3 block text-sm">Medio de pago · {dayLabel(date)}
             <select className="input mt-1" value={accountId} onChange={e=>setAccountId(e.target.value)}>
               <option value="">Elegí una cuenta</option>
               {accounts.map(a=><option key={a.accountId} value={a.accountId}>{a.name} · {a.currency}</option>)}
@@ -368,7 +381,7 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           <div className="card mt-3 space-y-3">
             <div>
               <label className="label" htmlFor="date">Fecha</label>
-              <input id="date" type="date" className="input mt-1" value={date}
+              <DateInput id="date" className="input mt-1" value={date}
                      onChange={(e) => setDate(e.target.value)} />
             </div>
             <div>
@@ -389,7 +402,7 @@ function ManualEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         </fieldset>
         {error && (
           <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-            {error}
+            {dayLabel(error)}
           </p>
         )}
 

@@ -1,4 +1,4 @@
-# Instalación permanente · beta.3
+# Instalación permanente · beta.4
 
 ## Verificación del 29/12/2026
 
@@ -6,7 +6,7 @@ Piloto autorizado y activo con el código d6c506d, SQLite v16 y base nueva. Las 
 
 - Se comprobaron puertos, DNS, servicios previos y respaldos antes del cambio. Se incorporó un host virtual dedicado con certificado gratuito de Let's Encrypt, acceso protegido y servicio propio. Verificar la próxima renovación del certificado.
 - En un perfil de ensayo por HTTPS se comprobó alta, saldo inicial, ingresos, consumos, transferencia, reintento, corrección y reapertura de fijos, consulta con evidencia, importación JSON y reingreso. Se restauró el respaldo a otro perfil y se cotejaron filas, integridad, claves foráneas y caducidad de sesiones.
-- Se activó el perfil permanente vacío, separado del ensayo. Servicio y temporizador habilitados al arranque. Copias de inicio y de la unidad de respaldo presentes. El primer disparo por calendario queda por observar. Se verificó acceso externo con TLS, rechazo sin credenciales y rechazo de la API sin sesión. Los servicios anteriores conservaron sus procesos y respondieron HTTP 200.
+- Se activó el perfil permanente vacío, separado del ensayo. Servicio y temporizador habilitados al arranque. Copias de inicio y de la unidad de respaldo presentes. El primer disparo por calendario se verificó el 29/12/26 a las 15:00 de Argentina. Se verificó acceso externo con TLS, rechazo sin credenciales y rechazo de la API sin sesión. Los servicios anteriores conservaron sus procesos y respondieron HTTP 200.
 - Pendientes de operación en [backlog](BACKLOG.md). La lista de Android requiere un equipo físico.
 
 ## Diseño

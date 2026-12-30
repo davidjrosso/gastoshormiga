@@ -1,3 +1,4 @@
+import DateInput from './DateInput';
 import ExpenseFields, { emptyExpense } from './ExpenseFields';
 import CategoryIcon from './CategoryIcon';
 import { useEffect, useMemo, useState } from 'react';
@@ -210,7 +211,7 @@ export default function EditTransaction({
         <div className="card mt-3 space-y-3">
           <div>
             <label className="label" htmlFor="edit-date">Fecha</label>
-            <input id="edit-date" type="date" className="input mt-1" value={date}
+            <DateInput id="edit-date" className="input mt-1" value={date}
                    disabled={!!tx.statementId}
                    onChange={(e) => setDate(e.target.value)} />
             {date !== tx.date && (

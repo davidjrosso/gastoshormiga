@@ -61,14 +61,14 @@ export function periodLabel(period: string): string {
   return `${MONTHS[m - 1]} ${y}`;
 }
 
-/** '2026-09-16' -> 'mar 16 sep' */
-export function dayLabel(iso: string): string {
-  const d = new Date(`${iso}T12:00:00`);
+export function dayLabel(value?: string | null): string {
+  return (value ?? '').replace(/\b\d{2}(\d{2})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+}
+
+export function argentinaDate(timestamp: string | number) {
   return new Intl.DateTimeFormat('es-AR', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(d);
+    timeZone: 'America/Argentina/Buenos_Aires', year: '2-digit', month: '2-digit', day: '2-digit',
+  }).format(new Date(timestamp));
 }
 
 export function todayISO(): string {

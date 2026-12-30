@@ -1,3 +1,5 @@
+import {dayLabel} from '../lib/format';
+import DateInput from '../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -25,7 +27,7 @@ import StatementSummary from '../components/StatementSummary';
 import StatementMovements from '../components/StatementMovements';
 import '../statements.css';
 
-const dateLabel = (date: string) => (date ? date.split('-').reverse().join('/') : 'Sin cierre');
+const dateLabel = (date: string) => (date ? dayLabel(date) : 'Sin cierre');
 export default function Tarjetas() {
   const [list, setList] = useState<StatementListItem[]>([]);
   const [record, setRecord] = useState<StatementRecord | null>(null);
@@ -271,9 +273,9 @@ export default function Tarjetas() {
                 </label>
                 <label>
                   Cierre
-                  <input
+                  <DateInput
                     className="st-input"
-                    type="date"
+
                     disabled={!editable}
                     value={doc.closeDate}
                     onChange={(e) => update({ ...doc, closeDate: e.target.value })}
@@ -281,9 +283,9 @@ export default function Tarjetas() {
                 </label>
                 <label>
                   Vencimiento
-                  <input
+                  <DateInput
                     className="st-input"
-                    type="date"
+
                     disabled={!editable}
                     value={doc.dueDate}
                     onChange={(e) => update({ ...doc, dueDate: e.target.value })}
@@ -572,9 +574,9 @@ export default function Tarjetas() {
                           .map((l) => (
                             <tr key={l.id}>
                               <td>
-                                <input
+                                <DateInput
                                   className="st-input"
-                                  type="date"
+
                                   aria-label={`Fecha ${l.description}`}
                                   value={l.date}
                                   disabled={!editable}
@@ -922,9 +924,9 @@ export default function Tarjetas() {
                     </label>
                     <label>
                       Fecha
-                      <input
+                      <DateInput
                         className="st-input"
-                        type="date"
+
                         required
                         value={entry.date}
                         onChange={(e) => setEntry({ ...entry, date: e.target.value })}
