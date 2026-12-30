@@ -1,10 +1,16 @@
-# Prueba física del piloto · 0.9.0-beta.4
+# Prueba física del piloto · 0.9.0-beta.5
 
 Pendiente de ejecutar. Anotar versión de Android y Chrome, modelo, fecha, red y modo navegador o PWA. Usar un perfil de ensayo y datos ficticios. Registrar por caso el resultado esperado y observado y el tiempo. No adjuntar códigos, cookies ni datos privados.
 
+## Actualización del ícono desde beta.4
+
+- [ ] Abrir Hormiga desde el ícono existente con conexión. Comprobar los borradores y dejar terminar las sincronizaciones. No desinstalar, borrar datos del sitio ni cambiar de dominio.
+- [ ] Cerrar las ventanas de la PWA, dejar el teléfono cargando con Wi-Fi y volver a abrir. Chrome puede tardar en comprobar el manifiesto y actualizar el ícono instalado. Aceptar cambios de identidad únicamente si corresponden al mismo sitio y al diseño de la hormiga negra con el $ verde sobre crema.
+- [ ] Verificar el ícono principal y Nuevo gasto. Si la versión es correcta pero el ícono sigue igual, comprobar si es una aplicación instalada o un acceso directo y conservar los datos durante el diagnóstico. [Actualización del manifiesto en Android](https://web.dev/articles/manifest-updates).
+
 ## Actualización móvil desde beta.3
 
-- [ ] En el mismo origen, cerrar y volver a abrir la PWA con conexión. Confirmar beta.4. No desinstalar ni borrar almacenamiento. Verificar sesión y borradores previos.
+- [ ] En el mismo origen, cerrar y volver a abrir la PWA con conexión. Confirmar beta.5. No desinstalar ni borrar almacenamiento. Verificar sesión y borradores previos.
 - [ ] En Más → Carga rápida, comprobar el banco ARS automático, elegir otra cuenta y activar Abrir en Nuevo gasto. Cerrar completamente y volver a abrir. El importe debe recibir foco. Android decide si abre el teclado.
 - [ ] Mantener pulsado el ícono de Hormiga y probar Nuevo gasto cuando el lanzador reciba el manifiesto. Probar también con el inicio rápido desactivado.
 - [ ] Desde la pantalla de inicio medir cinco cargas en un hogar de prueba hasta ver la confirmación. Objetivo inferior a cinco segundos por gasto habitual. Verificar teclado decimal, Guardar y envío con Enter. Revisar que cada carga genere un único movimiento y que un cambio manual de cuenta solo afecte esa operación.
@@ -20,7 +26,7 @@ Abrir en Chrome el enlace privado del piloto. Ingresar las credenciales del siti
 ## Acceso, actualización y desconexión
 
 - [ ] Verificar HTTPS válido y que la dirección sea la del piloto. Probar denegación sin credencial del proxy, registro sin código, alta autorizada e inicio de sesión. Instalar la PWA y abrirla desde el ícono.
-- [ ] En una copia de prueba sobre el mismo origen de beta.1 guardar un borrador manual, otro por texto y una operación pendiente sin conexión. Actualizar a beta.4 sin borrar datos del sitio. Verificar la versión visible, cerrar pestañas anteriores y comprobar borradores y sincronización única. Al cambiar de dominio los borradores no se trasladan.
+- [ ] En una copia de prueba sobre el mismo origen de beta.1 guardar un borrador manual, otro por texto y una operación pendiente sin conexión. Actualizar a beta.5 sin borrar datos del sitio. Verificar la versión visible, cerrar pestañas anteriores y comprobar borradores y sincronización única. Al cambiar de dominio los borradores no se trasladan.
 - [ ] Con depuración remota de Chrome, inspeccionar Cache Storage después de activar el nuevo worker. Debe conservar recursos estáticos sin entradas de /hormiga/api/. Comprobar Cache-Control con no-store en movimientos, cuentas, resumen mensual, asistente y errores de sesión. En modo avión, abrir de nuevo y comprobar que el tablero no devuelve balances anteriores como respuestas de red.
 - [ ] Cerrar sesión, entrar con otro usuario y comprobar que no aparecen borradores, extractos ni datos del anterior. Volver al primero y recuperar sus pendientes. Verificar que el botón Atrás no muestre datos sensibles tras cerrar sesión.
 - [ ] Simular pérdida de conexión durante el envío, reintentar desde dos pestañas, bloquear la pantalla y volver a abrir. La misma operación debe registrar un único gasto. Dos compras voluntarias diferentes del mismo importe se conservan.

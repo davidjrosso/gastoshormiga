@@ -1,8 +1,10 @@
-# Hormiga · 0.9.0-beta.4 · SQLite v16
+# Hormiga · 0.9.0-beta.5 · SQLite v16
 
 Prioridad actual · comprobar el uso real con un hogar de prueba. Mantener el foco en el piloto. La [ampliación](HORMIGA_IA.md) tiene prioridad sobre el [plan original](PLAN_V0.9.md).
 
 ## Disponible
+
+- Ícono de Hormiga con el símbolo de pesos en ingreso, navegador, PWA y acceso Nuevo gasto. Variante adaptable para Android.
 
 - Carga móvil con cuenta predeterminada, apertura configurable y acceso Nuevo gasto. Fechas DD/MM/AA. Preferencias por dispositivo, usuario y hogar.
 

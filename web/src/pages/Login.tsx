@@ -49,7 +49,7 @@ export default function Login({ onLogin }: { onLogin: () => Promise<void> }) {
           {/* Ruta relativa al `base` de Vite: escrita como "/icons/..." se
               rompería al servir la app desde un subdirectorio. */}
           <img
-            src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
+            src={`${import.meta.env.BASE_URL}icons/pesos-192.png`}
             alt=""
             className="mx-auto mb-4 h-16 w-16 rounded-2xl"
           />

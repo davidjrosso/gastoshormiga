@@ -1,6 +1,6 @@
-# Hormiga 0.9.0-beta.4 · Auditoría del piloto
+# Hormiga 0.9.0-beta.5 · Auditoría del piloto
 
-Rama docs/plan-v0.9. Comparar desde 977a49f hasta la punta publicada. SQLite v16. Entrega móvil sobre el piloto aislado del VPS. Sin merge a main, IA externa ni servicios pagos.
+Rama docs/plan-v0.9. Comparar desde d7a125a hasta la punta publicada. SQLite v16. Entrega móvil sobre el piloto aislado del VPS. Sin merge a main, IA externa ni servicios pagos.
 
 ## Revisión operativa
 
@@ -8,6 +8,10 @@ Rama docs/plan-v0.9. Comparar desde 977a49f hasta la punta publicada. SQLite v16
 - [Instalación privada local](docs/PILOTO.md) · Usar perfiles aislados y respaldar antes de actualizar.
 - [Pruebas Android físico](docs/ANDROID.md) · Pendientes.
 - [Backlog vigente](docs/BACKLOG.md) y [diseño del proveedor futuro](docs/PROVEEDOR_IA.md).
+
+## Ícono de beta.5
+
+Opción 5 en ingreso, favicon, PWA y Nuevo gasto. Rutas de imagen nuevas con la misma identidad, origen y alcance. Se conservan las rutas de íconos anteriores. Sin migraciones ni cambios de sesión o almacenamiento local. En Chromium móvil emulado, el paso desde beta.4 conservó sesión y borrador manual de prueba con importe y cuenta. El ícono del lanzador queda pendiente de comprobar en [Android físico](docs/ANDROID.md).
 
 ## Cambios móviles
 

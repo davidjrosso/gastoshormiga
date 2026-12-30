@@ -32,7 +32,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       useCredentials: true,
-      includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
+      includeAssets: ['icons/pesos-*.png'],
       manifest: {
         // start_url y scope tienen que apuntar al subdirectorio, o Android
         // instala la PWA apuntando a la raíz del server, donde vive otra app.
@@ -41,7 +41,7 @@ export default defineConfig({
         shortcuts: [{
           name: 'Nuevo gasto',
           url: APP_BASE + '?accion=gasto',
-          icons: [{src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png'}],
+          icons: [{src: 'icons/pesos-192.png', sizes: '192x192', type: 'image/png'}],
         }],
         scope: APP_BASE,
         name: 'hormiga · economía de casa',
@@ -53,9 +53,9 @@ export default defineConfig({
         orientation: 'portrait',
         lang: 'es-AR',
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/pesos-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/pesos-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icons/pesos-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

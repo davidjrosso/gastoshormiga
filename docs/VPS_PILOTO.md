@@ -1,4 +1,4 @@
-# Instalación permanente · beta.4
+# Instalación permanente · beta.5
 
 ## Verificación del 29/12/2026
 
